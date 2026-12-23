@@ -43,6 +43,7 @@ from .loading import LayoutWarning, LIBSFile, SettingsWarning, overview_table
 from .plan import study_plan
 from .processing import (baseline_settings, location_spectra, per_shot_columns, per_shot_spectrum,
                          saturated_mask)
+from .recipe import LIBSRecipe, SCHEMA_VERSION
 
 # Settings that must match for two spectra of one sample to be comparable.
 KEY_SETTINGS = ('Gate Delay (usec)', 'Energy')
@@ -196,7 +197,8 @@ def run_study(folder: str | Path, elements: list[str] | None = None, baseline: s
               pattern: str | None = None, manifest=None, temperatures=None, ref: float = 300,
               n_lines: int = 4, min_prominence: float = 0.25, interferents: list[str] | None = None,
               total_row: str = TOTAL_EXCL, scatter: bool = True,
-              db_path: str | Path | None = None, progress: Progress | None = None) -> StudyResult:
+              db_path: str | Path | None = None, progress: Progress | None = None,
+              recipe: LIBSRecipe | None = None) -> StudyResult:
     '''
     Runs a complete temperature study on a folder of Applied Spectra .tdms files.
 
@@ -229,10 +231,23 @@ def run_study(folder: str | Path, elements: list[str] | None = None, baseline: s
             file read, every element's line selection, every sample measured and every file's
             scatter. A last call has done == total. E.g. to drive a progress bar in a UI:
             `progress=lambda done, total, msg: bar.progress(done / total, text=msg)`.
+        recipe: optional `LIBSRecipe` supplying baseline, baseline_params, lines, ref,
+            n_lines, min_prominence, interferents, total_row and scatter.
 
     Returns:
         StudyResult. Raises ValueError / FileNotFoundError for an ambiguous or incomplete study.
     '''
+    if recipe is not None:
+        baseline = recipe.baseline
+        baseline_params = dict(recipe.baseline_params)
+        lines = recipe.lines
+        ref = recipe.ref
+        n_lines = recipe.n_lines
+        min_prominence = recipe.min_prominence
+        interferents = list(recipe.interferents) if recipe.interferents is not None else None
+        total_row = recipe.total_row
+        scatter = recipe.scatter
+
     baseline_params = baseline_settings(baseline, baseline_params)   # fail early; full set for provenance
     
     folder = Path(folder)
@@ -261,7 +276,8 @@ def run_study(folder: str | Path, elements: list[str] | None = None, baseline: s
     if progress is not None:
         progress(total, total, 'Done')
 
-    settings = {'libs_viewer': __version__, 'created': datetime.now().isoformat(timespec='seconds'),
+    settings = {'schema_version': SCHEMA_VERSION, 'instrument': 'libs',
+                'libs_viewer': __version__, 'created': datetime.now().isoformat(timespec='seconds'),
                 'folder': str(folder.resolve()), 'pattern': pattern,
                 'manifest': str(manifest) if isinstance(manifest, (str, Path)) else
                             ('DataFrame' if manifest is not None else None),
@@ -269,7 +285,7 @@ def run_study(folder: str | Path, elements: list[str] | None = None, baseline: s
                 'elements': elements, 'baseline': baseline, 'baseline_params': baseline_params,
                 'chosen_lines': chosen or None, 'ref': ref, 'n_lines': n_lines,
                 'min_prominence': min_prominence, 'interferents': interferents, 'total_row': total_row,
-                'key_settings': list(KEY_SETTINGS), 'nist_db': str(db)}
+                'scatter': scatter, 'key_settings': list(KEY_SETTINGS), 'nist_db': str(db)}
     
     return StudyResult(settings=settings, plan=plan, overview=overview_table(files),
                        line_tables=line_tables, areas=areas, r_direct=r_direct, r_rel=r_rel,

@@ -7,6 +7,8 @@ LIBS (Applied Spectra .tdms) loading, processing and analysis.
     metrics     peak detection, total area, line windows, local-baseline line area
     lines       NIST-based line selection
     analysis    area tables and ratio tables
+    inspect     spectrum view selection, peak-preserving thinning, file summary, baseline metadata
+    recipe      LIBSRecipe: versioned Pydantic study recipe matching settings.json
     study       run_study: a whole temperature study in one call
     plotting    figures (import it directly: `from libs_viewer.libs.plotting import plot_spectrum`)
 
@@ -23,6 +25,9 @@ from .metrics import detect_peaks, integrate_local_peak, line_window, peak_bound
 from .lines import select_lines
 from .analysis import (TOTAL, TOTAL_EXCL, RatioWarning, analyze_sample, areas_table, line_windows,
                        ratio_tables, saturated_share)
+from .inspect import (SpectrumView, baseline_methods_info, describe_file, normalize_view,
+                      select_spectra, thin_minmax)
+from .recipe import LIBSRecipe, SCHEMA_VERSION
 from .study import Sample, StudyResult, run_study
 
 __all__ = [
@@ -35,5 +40,8 @@ __all__ = [
     'select_lines',
     'TOTAL', 'TOTAL_EXCL', 'RatioWarning', 'analyze_sample', 'areas_table', 'line_windows',
     'ratio_tables', 'saturated_share',
+    'SpectrumView', 'baseline_methods_info', 'describe_file', 'normalize_view',
+    'select_spectra', 'thin_minmax',
+    'LIBSRecipe', 'SCHEMA_VERSION',
     'Sample', 'StudyResult', 'run_study',
 ]

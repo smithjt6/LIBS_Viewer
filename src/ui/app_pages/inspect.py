@@ -19,12 +19,12 @@ from libs_viewer.core.manifest import (
     missing_labels,
 )
 from libs_viewer.libs import (
-    BASELINES,
+    LIBSRecipe,
+    baseline_methods_info,
     baseline_settings,
     guess_labels,
-    location_spectra,
-    per_shot_columns,
-    per_shot_spectrum,
+    select_spectra,
+    thin_minmax,
 )
 from ui_cache import (
     cached_baseline,
@@ -68,33 +68,6 @@ THIN_BUCKETS = 2_000
 DEFAULT_MAX_SHOTS = 20
 
 
-def _thin_minmax(x: np.ndarray, y: np.ndarray,
-                 max_buckets: int = THIN_BUCKETS) -> tuple[np.ndarray, np.ndarray]:
-    '''
-    Reduce a dense spectrum to at most `2 * max_buckets` points by keeping each bucket's
-    minimum and maximum in wavelength order, so narrow emission peaks never disappear.
-    '''
-    n = len(x)
-    if n <= 2 * max_buckets:
-        return x, y
-    edges = np.linspace(0, n, max_buckets + 1, dtype=int)
-    idx = np.empty(2 * max_buckets, dtype=int)
-    pos = 0
-    for a, b in zip(edges[:-1], edges[1:]):
-        if b <= a:
-            continue
-        seg = y[a:b]
-        i_min = a + int(np.argmin(seg))
-        i_max = a + int(np.argmax(seg))
-        if i_min <= i_max:
-            idx[pos], idx[pos + 1] = i_min, i_max
-        else:
-            idx[pos], idx[pos + 1] = i_max, i_min
-        pos += 2
-    idx = idx[:pos]
-    return x[idx], y[idx]
-
-
 def spectrum_figure(f, view: str, method: str, params: dict,
                     show_baseline: bool, log_scale: bool = True,
                     wl_bounds: tuple[float, float] | None = None,
@@ -107,16 +80,7 @@ def spectrum_figure(f, view: str, method: str, params: dict,
     keep = np.ones(len(wl), dtype=bool) if wl_bounds is None else (
         (wl >= wl_bounds[0]) & (wl <= wl_bounds[1]))
 
-    if view == "Mean":
-        series = {"Mean": per_shot_spectrum(f)}
-    elif view == "Locations":
-        table = location_spectra(f)
-        series = {f"Location {column}": table[column].to_numpy(dtype=float)
-                  for column in table.columns}
-    else:
-        table = per_shot_columns(f)
-        cols = list(table.columns[:max_shots]) if max_shots is not None else list(table.columns)
-        series = {column: table[column].to_numpy(dtype=float) for column in cols}
+    series = select_spectra(f, view, max_shots=max_shots)
 
     cache_id = file_key or str(f.path or id(f))
     shaded_ranges = cached_saturated_ranges(cache_id, f)
@@ -149,9 +113,9 @@ def spectrum_figure(f, view: str, method: str, params: dict,
             intensities_vis = np.asarray(intensities, dtype=float)[keep]
             top_vals += [intensities_vis, baseline_vis]
             bottom_vals.append(corrected_vis)
-            x_s, y_s = _thin_minmax(wl_vis, intensities_vis) if thin else (wl_vis, intensities_vis)
-            x_b, y_b = _thin_minmax(wl_vis, baseline_vis) if thin else (wl_vis, baseline_vis)
-            x_c, y_c = _thin_minmax(wl_vis, corrected_vis) if thin else (wl_vis, corrected_vis)
+            x_s, y_s = thin_minmax(wl_vis, intensities_vis, THIN_BUCKETS) if thin else (wl_vis, intensities_vis)
+            x_b, y_b = thin_minmax(wl_vis, baseline_vis, THIN_BUCKETS) if thin else (wl_vis, baseline_vis)
+            x_c, y_c = thin_minmax(wl_vis, corrected_vis, THIN_BUCKETS) if thin else (wl_vis, corrected_vis)
             fig.add_trace(go.Scattergl(
                 x=x_s,
                 y=y_s,
@@ -181,7 +145,7 @@ def spectrum_figure(f, view: str, method: str, params: dict,
         else:
             intensities_vis = np.asarray(intensities, dtype=float)[keep]
             top_vals.append(intensities_vis)
-            x_s, y_s = _thin_minmax(wl_vis, intensities_vis) if thin else (wl_vis, intensities_vis)
+            x_s, y_s = thin_minmax(wl_vis, intensities_vis, THIN_BUCKETS) if thin else (wl_vis, intensities_vis)
             fig.add_trace(go.Scattergl(
                 x=x_s,
                 y=y_s,
@@ -405,43 +369,39 @@ if raw_table.open:
 @st.fragment
 def _spectrum_explorer(f, choice: str, file_key: str) -> None:
     '''Interactive spectrum controls and plot, isolated so tweaks don't rerun the whole page.'''
-    method = st.segmented_control("Baseline", list(BASELINES), default="snip",
+    methods = {m["name"]: m for m in baseline_methods_info()}
+    method = st.segmented_control("Baseline", list(methods), default="snip",
                                   key="inspect_baseline_method", required=True,
                                   persist_state="session")
 
-    baseline = BASELINES[method]
-    if baseline.description:
-        st.caption(baseline.description)
+    baseline_info = methods[method]
+    if baseline_info["description"]:
+        st.caption(baseline_info["description"])
 
     params: dict[str, int | float] = {}
-    for name, default in baseline.defaults.items():
+    for p in baseline_info["params"]:
+        name, default = p["name"], p["default"]
         param_key = f"inspect_baseline_{method}_{name}"
-        if name == "lam":
-            options = [1e4, 1e5, 1e6, 1e7, 1e8, 1e9]
+        if "options" in p:
             value = st.select_slider(
-                "lam",
-                options=options,
+                name,
+                options=p["options"],
                 value=default,
                 format_func=lambda v: f"{v:.0e}",
                 key=param_key,
                 persist_state="session",
             )
             params[name] = value
-        elif isinstance(default, int):
-            if name == "max_half_window":
-                minimum, maximum, step = 1, 100, 1
-            else:
-                minimum, maximum, step = 0, 1_000_000, 1
-            value = st.slider(name, min_value=minimum, max_value=maximum, value=default,
-                              step=step, key=param_key, persist_state="session")
-            params[name] = value
-        elif isinstance(default, float):
-            if name == "p":
-                minimum, maximum, step = 0.0, 1.0, 0.01
-            else:
-                minimum, maximum, step = 0.0, 1_000_000.0, default / 100 or 0.01
-            value = st.slider(name, min_value=minimum, max_value=maximum, value=default,
-                              step=step, key=param_key, persist_state="session")
+        elif "min" in p and "max" in p and "step" in p:
+            value = st.slider(
+                name,
+                min_value=p["min"],
+                max_value=p["max"],
+                value=default,
+                step=p["step"],
+                key=param_key,
+                persist_state="session",
+            )
             params[name] = value
         else:
             params[name] = st.number_input(name, value=float(default), key=param_key,
@@ -520,13 +480,13 @@ def _spectrum_explorer(f, choice: str, file_key: str) -> None:
             st.caption(f"Study recipe uses the full-spectrum selection ({summary}). "
                        "Zooming does not change the Study recipe.")
 
-    # The recipe the Study page applies: baseline settings plus the full-spectrum lines chosen here.
-    st.session_state["recipe"] = {
-        "baseline": method,
-        "baseline_params": params,
-        "lines": {el: [round(float(w), 4) for w in t.wavelength_nm]
-                  for el, t in recipe_marked.items()},
-    }
+    # The typed recipe the Study page applies: baseline settings plus the full-spectrum lines.
+    st.session_state["recipe"] = LIBSRecipe(
+        baseline=method,
+        baseline_params=params,
+        lines={el: [round(float(w), 4) for w in t.wavelength_nm]
+               for el, t in recipe_marked.items()} or None,
+    )
 
     log_scale = st.toggle("Log intensity scale", value=True, key="inspect_log_scale",
                           persist_state="session")

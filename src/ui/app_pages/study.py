@@ -11,7 +11,7 @@ Writes st.session_state["study_result"].
 import streamlit as st
 
 from libs_viewer.core.manifest import labelled_rows, missing_labels
-from libs_viewer.libs import run_study
+from libs_viewer.libs import LIBSRecipe, run_study
 from study_figures import baseline_figure, lines_figure, ratio_figure
 from ui_cache import cached_baseline
 
@@ -69,6 +69,8 @@ if recipe is None:
     st.info("No recipe yet. Set the baseline on the Inspect page first.", icon=":material/info:")
     st.page_link("app_pages/inspect.py", label="Go to the Inspect page", icon=":material/search:")
     st.stop()
+if isinstance(recipe, dict):
+    recipe = LIBSRecipe.from_settings(recipe)
 
 # Which file is which: the loaded manifest, or the table labelled on the Inspect page.
 if source.manifest is not None:
@@ -93,16 +95,16 @@ else:
 # ------------------------------------------------------------------ the recipe
 with st.container(border=True):
     st.subheader("Recipe")
-    st.write(f"**Baseline:** {recipe['baseline']}  ·  "
-             + ", ".join(f"{k} = {v}" for k, v in recipe["baseline_params"].items()))
-    marked = recipe.get("lines", {})
+    st.write(f"**Baseline:** {recipe.baseline}  ·  "
+             + ", ".join(f"{k} = {v}" for k, v in recipe.baseline_params.items()))
+    marked = recipe.lines or {}
     use_marked = st.checkbox(
         "Measure the lines marked on Inspect (otherwise NIST lines are picked automatically)",
         value=False, disabled=not marked, key="study_use_marked", persist_state="session")
     if marked:
         st.caption("Marked: " + "; ".join(f"{el} ({len(w)} lines)" for el, w in marked.items()))
-    ref = st.number_input("Reference temperature", value=300.0, step=10.0, key="study_ref",
-                          persist_state="session",
+    ref = st.number_input("Reference temperature", value=float(recipe.ref), step=10.0,
+                          key="study_ref", persist_state="session",
                           help="Every sample needs a file at this temperature.")
 
 # ------------------------------------------------------------------ run
@@ -110,6 +112,7 @@ if st.button("Run study", type="primary", icon=":material/play_arrow:"):
     folder = source.root
     lines = ({el: w for el, w in marked.items() if el in study_elements}
              if use_marked and marked else None)
+    run_recipe = recipe.model_copy(update={"ref": float(ref), "lines": lines})
     bar = st.progress(0.0, text="Starting...")
 
     def show_progress(done: int, total: int, msg: str) -> None:
@@ -117,9 +120,7 @@ if st.button("Run study", type="primary", icon=":material/play_arrow:"):
 
     try:
         result = run_study(
-            folder, manifest=manifest, baseline=recipe["baseline"],
-            baseline_params=recipe["baseline_params"], lines=lines, ref=float(ref),
-            progress=show_progress)
+            folder, manifest=manifest, recipe=run_recipe, progress=show_progress)
     except (OSError, ValueError) as e:
         bar.empty()
         st.error(str(e), title="The study could not be set up")
