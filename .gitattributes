@@ -1,0 +1,19 @@
+# Store text with LF in the repo and check it out with LF everywhere, so Windows (dev) and Linux
+# (CI) never disagree on line endings.
+* text=auto eol=lf
+
+# Windows-only scripts keep CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary data: never normalise or diff.
+*.tdms binary
+*.tdms_index binary
+*.xlsx binary
+*.sqlite binary
+*.png binary
+*.jpg binary
+*.svg text
+*.zip binary
+*.whl binary

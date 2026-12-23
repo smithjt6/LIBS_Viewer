@@ -29,8 +29,16 @@ ui = [
     "plotly>=7.0",         # interactive spectra (UI only; the library returns matplotlib figures)
 ]
 mcp = ["mcp>=1.0"]
-dev = ["pytest>=7"]
+dev = [
+    "pytest>=7",
+    "plotly>=7.0",         # tests/test_ui_figures.py builds the Study page's figures
+]
 all = ["libs_viewer[ui,mcp,dev]"]
+
+[project.urls]
+Homepage = "https://github.com/smithjt6/LIBS_Viewer"
+Repository = "https://github.com/smithjt6/LIBS_Viewer"
+Issues = "https://github.com/smithjt6/LIBS_Viewer/issues"
 
 [project.scripts]
 libs-viewer = "libs_viewer.cli:main"
@@ -40,6 +48,7 @@ version = { attr = "libs_viewer.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
+include = ["libs_viewer*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

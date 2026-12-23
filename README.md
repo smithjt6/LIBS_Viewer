@@ -195,14 +195,24 @@ temperature (300 → 350 → 400 °C), both overall and line by line?
 
 ## Installation
 
-Python 3.11+. From the repository root, in the environment you use (e.g. the `libs_viewer`
+Python 3.11+. To install directly from GitHub into your Python environment:
+
+```powershell
+pip install "git+https://github.com/smithjt6/LIBS_Viewer.git@v0.2.0"
+```
+
+Installing from GitHub installs only the `libs_viewer` library and `libs-viewer` CLI. The
+Streamlit UI ([src/ui/app.py](src/ui/app.py)) currently only runs from a local clone of the
+repository.
+
+For local development or to run the Streamlit UI from a clone (e.g., in your `libs_viewer`
 conda env):
 
 ```powershell
 pip install -e .              # library + `libs-viewer` command
 pip install -e ".[dev]"       # + pytest
-pip install -e ".[ui]"        # + Streamlit UI (phase 3)
-pip install -e ".[mcp]"       # + MCP server (phase 5)
+pip install -e ".[ui]"        # + Streamlit UI (`streamlit run src/ui/app.py`)
+pip install -e ".[mcp]"       # + MCP server (planned)
 pip install -e ".[all]"
 ```
 
@@ -254,6 +264,8 @@ src/libs_viewer/
   ui/                   (planned) Streamlit app (all tiers, incl. NIST management)
   mcp/                  (planned) MCP server over core/tools.py (tiers 0-2 only)
   cli.py                `libs-viewer paths | nist build | nist status`
+src/ui/                 Streamlit UI prototype (runs from a local clone: `streamlit run src/ui/app.py`)
+docs/plan/              architecture plans and work-chunk roadmap (API, TypeScript UI, NIST ASD, MCP, ICP-MS)
 tests/                  pytest; synthetic .tdms files, real NIST pages in tests/fixtures/nist
 examples/               notebooks: quick_study, loading_data, end_to_end_temp_study (data/ is not in git);
                         end_to_end_manifest.csv, an example manifest for data/end_to_end
@@ -263,60 +275,10 @@ examples/               notebooks: quick_study, loading_data, end_to_end_temp_st
 
 ## Roadmap
 
-### Phase 1: Package and refactor
-- [x] `pyproject.toml` (`src/` layout, extras, `libs-viewer` console script), minimum dependency
-  versions (`nptdms`, `numpy`, `pandas`, `scipy`, `pybaselines`, `matplotlib`, `requests`, `platformdirs`)
-- [x] Move into `libs_viewer` per the layout above; notebook imports updated
-- [x] NIST builder as `libs_viewer.nist.build`; database and page cache in the per-user data folder
-- [x] pytest suite with synthetic spectra and `.tdms` files, plus an offline NIST build from real pages
-- [x] Plotting returns figures; remove hard-coded titles / element names
-- [ ] Result objects with provenance, used by `analyze_sample` and the ratio tables. *Partly done:*
-  `run_study` saves the plan, inputs, version, picked lines and notes (`settings.json`). Still
-  missing: line windows (pixels and nm), saturation mask, shot scaling per file, baseline
-  parameters, and provenance on `analyze_sample` / `ratio_tables` when called directly
+The active architecture plan and commit-sized roadmap live in [docs/plan/](docs/plan/):
 
-### Phase 2: Complete the reference workflow
-- [x] Loading contract: manifest loader, pattern loader, strict errors when neither is given (`study_plan`)
-- [x] One-call study workflow: `run_study` / `libs-viewer analyze` (the obvious single MCP tool later)
-- [ ] Grouped bar charts of line and total ratios across samples
-- [ ] Overlay plot of one line window across temperatures, with its local baseline
-- [ ] Baseline diagnostic plot (raw, continuum, corrected, masked pixels). *Partly done:*
-  `plot_baseline` shows raw, continuum and corrected; masked pixels still to add
-- [ ] Export: XLSX tables, PNG / SVG figures at slide size. *Done:* CSV tables and the JSON
-  provenance sidecar (`StudyResult.save`)
-- [ ] `ignore=` list for files to leave out of a pattern scan
-- [ ] Document every default with its reasoning and units (`min_prominence`, `peak_tol`,
-  saturation level, SNIP window), per operating principle 5
-
-### Phase 3: Simple UI (Streamlit)
-Kept deliberately simple; it only calls the library (`streamlit run src/ui/app.py`).
-- [x] Load: a `.tdms` file, a folder (optionally recursive) or a CSV / XLSX manifest (`LoadLIBSData`), show `overview()`
-- [x] Inspect: spectrum plot (Mean / Locations / Single shot), baseline preview, NIST line overlay, and draft manifest editor
-- [x] Study: apply Inspect recipe, show ratio/baseline/line plots and tables, export `.zip`
-- [ ] Settings & NIST Tables (user only): NIST database status, build / rebuild, page cache location and size, NIST table browser
-
-### Phase 4: Baseline benchmark (user-only)
-Choose a continuum method on evidence rather than habit. There's no ground-truth continuum in
-real data, so score methods two ways:
-- [ ] **Synthetic:** known lines (Voigt profiles) on a known continuum with realistic noise,
-  built from line-free regions of real spectra; score continuum error and line-area recovery
-- [ ] **Real data:** residual in line-free regions (should sit at zero, not go negative),
-  fraction of negative corrected area, stability of the ratio tables across parameter values,
-  shot-to-shot scatter of ratios
-- [ ] Methods from `pybaselines` (SNIP, airPLS, arPLS, asLS, iarPLS, morphological, rolling ball,
-  modified polynomial, ...), each with a parameter sweep; output a ranked table and plots
-- [ ] Run from the UI or CLI
-
-### Phase 5: MCP server
-- [ ] Official MCP Python SDK; tools generated from the tier 0-2 registry
-- [ ] Session handles for loaded data (`dataset_id`) so tools pass references, not arrays
-- [ ] Small JSON results, tables as records, figures as images
-- [ ] Path sandbox: one configured data folder (read-only) and one output folder; NIST database read-only
-- [ ] Tested with Claude Desktop / Claude Code first, then other MCP-capable clients
-
-### Phase 6: ICP-MS and beyond
-- [ ] Agilent 7000 export loader (`.xlsx`) on the same core
-- [ ] Electrochemistry / corrosion tools
+- [docs/plan/PLAN_API_TS_ASD.md](docs/plan/PLAN_API_TS_ASD.md) — local FastAPI + TypeScript desktop UI (`pywebview`), NIST ASD on-disk database, MCP server, chunked documentation, and ICP-MS expansion.
+- [docs/plan/WORK_CHUNKS.md](docs/plan/WORK_CHUNKS.md) — ordered, commit-sized implementation checklist across each phase.
 
 ---
 

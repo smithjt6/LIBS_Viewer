@@ -1,0 +1,167 @@
+# LIBS Viewer — Commit-Sized Work Chunks
+
+Companion checklist to `PLAN_API_TS_ASD.md`, broken into small, reviewable, commit-sized chunks
+mapped to the 5 overarching phases.
+
+---
+
+## Phase 1 — Hygiene Finish & Tag `v0.2.0`
+*Branch: `refactor-hygiene` -> merge to `main` -> tag `v0.2.0`*
+
+- [x] **Chunk 1.1 — Public repo hygiene & Streamlit perf/bug pass** *(committed `9eaf347`)*
+  - Added MIT `LICENSE`, GitHub Actions CI, cleaned `CLAUDE.md`/`README.md`/`processing.py`,
+    removed empty legacy test files, and fixed all 8 Inspect/Study bugs & caching bottlenecks.
+- [ ] **Chunk 1.2 — `CHANGELOG.md`, release checks & tag `v0.2.0`**
+  - Add `CHANGELOG.md` covering `v0.2.0`.
+  - [x] CI runs on Linux **and Windows** (Python 3.11 + 3.12); `plotly` moved into the `[dev]` extra
+    (needed by `tests/test_ui_figures.py`); `.gitattributes` pins LF line endings and marks binaries.
+  - [x] `CLAUDE.md` points at `docs/plan/`, describes `src/ui/`, and adds FastAPI to the import rule.
+  - [ ] Move this plan out of the ignored `old_scratch_work/` into tracked `docs/plan/` (done on
+    disk; commit it).
+  - [ ] `README.md`: say the Streamlit UI runs from a clone (`pip install -e ".[ui]"` +
+    `streamlit run src/ui/app.py`) because `pip install git+...` ships only the library + CLI.
+  - [ ] `README.md`: replace the old Phase 1–6 roadmap with a short summary linking to
+    `docs/plan/`, so the two numbering schemes don't conflict.
+  - Verify clean package build/editable install + `pytest` passing + `examples/` sanity check.
+  - Merge `refactor-hygiene` into `main`, tag `v0.2.0`, and publish GitHub Release.
+  - *Done when*: CI is green on `main` and `v0.2.0` tag is pushed.
+
+---
+
+## Phase 2 — Refactor Into Internal APIs
+*Branch: `feat/internal-api`*
+
+- [ ] **Chunk 2.1 — Library extraction & typed `Recipe` (`schema_version = 1`)**
+  - Move remaining UI selection logic (`Mean` / `Locations` / `Single shot`, file summary, optional
+    peak-preserving thinning) into `libs_viewer/libs/`.
+  - Add `pydantic>=2` to core dependencies in `pyproject.toml`; define versioned `Recipe` model
+    matching `StudyResult.settings` / `settings.json`.
+  - Adopt `Recipe` in `run_study` and Streamlit (`inspect.py` / `study.py`).
+  - **Backward compatibility**: a `settings.json` without `schema_version` (every `v0.2.0` study)
+    loads as version 0 and is migrated to `Recipe` v1. `run_study`'s current keyword arguments
+    (`baseline=`, `baseline_params=`, `lines=`, `ref=`, ...) keep working alongside `recipe=`;
+    deprecate them with a warning instead of removing them.
+  - *Done when*: `pytest` passes (including `Recipe` <-> `settings.json` round-trip tests and
+    loading a `v0.2.0` `settings.json` fixture), `examples/*.ipynb` still run unchanged, and
+    Streamlit works unchanged.
+
+- [ ] **Chunk 2.2 — Bounded `SessionStore`, `core/tools.py`, & cancellable studies**
+  - Add `libs_viewer/core/session.py` (LRU-bounded dataset/study store + explicit unload). Each
+    entry carries an instrument tag (`kind: 'libs' | 'icpms'`) so ICP-MS datasets (Chunk 4.2 and
+    later) fit without redesigning the store.
+  - Add `libs_viewer/core/tools.py` (Tier 0–3 registry with Pydantic I/O schemas; respects
+    `CLAUDE.md` import rule — zero FastAPI/MCP imports in `core`, `nist`, or `libs`).
+  - Add `StudyCancelled` exception + cancellation flag check inside `run_study`'s progress hook and
+    a `ThreadPoolExecutor`-backed local job runner.
+  - *Done when*: unit tests pass for LRU eviction, explicit unload, `kind` tagging, tier filtering
+    (0–2 vs 3), and mid-study cancellation.
+
+- [ ] **Chunk 2.3 — FastAPI skeleton, loopback security & `/api/nist` routes**
+  - Create `libs_viewer/api/` (`[api]` extra in `pyproject.toml`).
+  - Enforce required per-launch `X-Session-Token`, strict `Host` header check (`127.0.0.1:<port>` /
+    `localhost:<port>`), and **no CORS**.
+  - Implement `/api/core/status`, `/api/core/jobs/{job_id}` (status + cancel), and `/api/nist/...`
+    (`status`, `elements`, `lines`, Tier-3 `build` background job).
+  - *Done when*: FastAPI `TestClient` suite verifies auth/host rejection and NIST routes against
+    offline fixtures.
+
+- [ ] **Chunk 2.4 — `/api/libs/...` routes, binary Float32 arrays & OpenAPI export**
+  - Implement dataset load/unload (`/api/libs/datasets`), draft-manifest pattern fill,
+    `/api/libs/baselines`, binary `Float32` spectrum & cached plain-`def` baseline endpoints,
+    background `run_study` with streamed progress (`fetch` + `X-Session-Token`), and `.zip` export.
+  - Add script to dump OpenAPI JSON for `openapi-typescript`.
+  - *Done when*: `TestClient` covers Load -> Inspect -> Baseline -> Study -> Cancel -> Export on
+    synthetic `.tdms` files.
+
+---
+
+## Phase 3 — TypeScript Frontend & Clickable `.exe` Launcher
+*Branch: `feat/ts-desktop-app`*
+
+- [ ] **Chunk 3.1 — Frontend scaffold, generated TS types & Load page**
+  - Scaffold `frontend/` (Vite + React + TypeScript) + `openapi-typescript` generated types +
+    typed API client (`X-Session-Token`, `Float32Array` binary decoding, streamed progress).
+  - Build top-level app shell (with instrument switcher: `LIBS` active, `ICP-MS (Planned)` stub)
+    and the **Load** page (`overview()`, warnings, unload button).
+  - **Frontend CI** (`.github/workflows/frontend.yml`): `npm ci`, `npm run build`, `tsc --noEmit`,
+    plus a **type-drift check**: regenerate the OpenAPI JSON + `openapi-typescript` types and fail
+    on `git diff --exit-code`, so the TS types can't silently fall behind the API.
+  - *Done when*: Dev proxy loads a `.tdms` file, folder, or manifest cleanly, and frontend CI is
+    green.
+
+- [ ] **Chunk 3.2 — TypeScript Inspect page (`Plotly.js scattergl`)**
+  - File switcher, `Mean` / `Locations` / `Single shot` views, debounced baseline controls driven
+    by `/api/libs/baselines`, saturation shading, instant client-side zoom/pan/log toggle,
+    client-side NIST overlay filtering (zoom-independent `Recipe`), collapsible raw table, and
+    draft manifest editor + CSV download.
+  - *Done when*: Inspect reaches full feature parity with Streamlit at 60 fps.
+
+- [ ] **Chunk 3.3 — TypeScript Study, NIST & Settings pages**
+  - Study runner using `Recipe`, live progress bar + Cancel button, `Plotly.js` ratio / baseline /
+    measured-line plots, all 5 tables (`R_rel`, `R_direct`, `Areas`, `Scatter`, `Lines used`),
+    notes/skipped-line banners, and `.zip` export.
+  - Settings & NIST pages: DB paths/status, Tier-3 `nist build` progress, and NIST line table view.
+  - *Done when*: Every item in the Parity Checklist (`PLAN_API_TS_ASD.md` §7) passes.
+
+- [ ] **Chunk 3.4 — `pywebview` desktop launcher & bundled frontend assets**
+  - Add `libs-viewer app` CLI entrypoint spawning FastAPI on `127.0.0.1:<free_port>`, injecting
+    `X-Session-Token`, and opening a native Windows WebView2 window with native file/folder dialogs.
+  - Bundle built `frontend/dist` inside `libs_viewer` so `pip install` never requires Node.
+  - **PyInstaller spike (throwaway)**: try freezing the launcher as soon as it opens a window, to
+    catch hidden-import / data-file problems early (`pywebview`, `scipy`, `pybaselines`, `npTDMS`,
+    the bundled `frontend/dist`) instead of finding them in Chunk 3.5.
+  - *Done when*: `libs-viewer app` runs end-to-end as a native desktop window, and the spike build
+    starts on the dev machine (or its blockers are written down for 3.5).
+
+- [ ] **Chunk 3.5 — Clickable Windows `.exe` build & retire Streamlit**
+  - Add PyInstaller build spec + Windows GitHub Actions artifact creating a clickable desktop
+    launcher `.exe` / portable folder (verifying `freeze_support()`, WebView2, and `%LOCALAPPDATA%`
+    NIST DB paths).
+  - After lab smoke test confirms full parity, retire `src/ui/`.
+  - *Done when*: A fresh Windows machine without conda/Node can double-click the `.exe` and run a
+    complete LIBS study.
+
+---
+
+## Phase 4 — Chunked Documentation (LIBS + ICP-MS Placeholders)
+*Branch: `docs/chunked-guides`*
+
+- [ ] **Chunk 4.1 — LIBS chunked Markdown guides (`src/libs_viewer/docs/libs/`)**
+  - Write focused, self-contained Markdown chunks:
+    - `loading_and_manifests.md`
+    - `spectra_and_saturation.md`
+    - `baselines_and_metrics.md`
+    - `nist_handbook_and_asd.md`
+    - `study_recipes_and_provenance.md`
+  - Expose via `GET /api/core/docs` & `GET /api/core/docs/{topic}` and wire a Help drawer into the
+    TypeScript UI (the exact same chunks later power MCP Resources + `get_guide`).
+  - *Done when*: All chunks render in the UI Help drawer and pass a doc-index test.
+
+- [ ] **Chunk 4.2 — ICP-MS placeholders & roadmap docs**
+  - Add `src/libs_viewer/docs/icpms/overview_roadmap.md` (Agilent 7000 `.xlsx` format contract,
+    isotope tables, internal standard & drift correction plan).
+  - Add `src/libs_viewer/icpms/__init__.py` stub and reserve `/api/icpms` namespace cleanly.
+  - *Done when*: Both docs and package layout reflect the LIBS + ICP-MS structure with clear
+    boundaries.
+
+---
+
+## Phase 5 — Version Tag (`v0.3.0`), Rename Check & Next Milestones
+*Branch: `main`*
+
+- [ ] **Chunk 5.1 — Rename decision, release audit & tag `v0.3.0`**
+  - Finalize any repo / package / server rename **before** MCP ships (so user MCP configs stay
+    stable).
+  - Run full test suite + Windows `.exe` smoke test, update `README.md` & `CHANGELOG.md`, bump
+    `__version__ = '0.3.0'`, tag `v0.3.0`, and attach the `.exe` release bundle on GitHub.
+  - *Done when*: `v0.3.0` is live on GitHub with downloadable Windows launcher.
+
+- [ ] **Chunk 5.2 — Next-milestone check-in (Post-`v0.3.0`)**
+  - Choose next branch from the independent follow-ons:
+    1. **MCP Server** (`libs_viewer/mcp/`, Tiers 0–2 + chunked doc resources)
+    2. **NIST ASD** (`nist_asd.sqlite` + SQLite `ATTACH` + Boltzmann-weighted interferents + levels).
+       Building it is Tier 3: reuse the Chunk 2.2 job runner and the existing `/api/nist/build`
+       route (e.g. a `source=asd` option) and `libs-viewer nist build`, rather than adding a second
+       build path. Not exposed to MCP.
+    3. **Baseline Benchmark** (synthetic + real sweep; old README roadmap Phase 4)
+    4. **ICP-MS (Agilent 7000)** (loader + analysis + UI tab; old README roadmap Phase 6)

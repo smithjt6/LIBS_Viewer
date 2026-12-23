@@ -7,8 +7,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Installable Python package `libs_viewer` for loading, processing and comparing LIBS spectra from
 **Applied Spectra `.tdms` files only**, with a local NIST Handbook line database. [README.md](README.md)
 holds the CONOPS (actors, operating principles, loading contract, tool access tiers) and the
-phased roadmap; read it before adding features. Later: a simple Streamlit UI, an MCP server over
-the same library, ICP-MS (Agilent 7000).
+phased roadmap; read it before adding features. A Streamlit prototype UI lives in `src/ui/`; it
+will be replaced by a TypeScript front end over a local FastAPI API, which a later MCP server shares.
+ICP-MS (Agilent 7000) comes after. The architecture plan and commit-sized work chunks are in
+[docs/plan/](docs/plan/): check `WORK_CHUNKS.md` for the current chunk before starting new work.
 
 ## Environment and commands
 
@@ -32,6 +34,13 @@ the same library, ICP-MS (Agilent 7000).
   returned as **air** wavelengths in nm, what the spectrometer measures).
 - [src/libs_viewer/core/paths.py](src/libs_viewer/core/paths.py): per-user data folder
   (`%LOCALAPPDATA%\libs_viewer`, override `LIBS_VIEWER_DATA`) holding the NIST DB and page cache.
+- [src/ui/](src/ui/): Streamlit prototype (`streamlit run src/ui/app.py`), not part of the installed
+  package. `app_pages/` (Load, Inspect, Study, NIST Tables, Settings), `study_figures.py` (plotly
+  figures, tested in `tests/test_ui_figures.py`), `ui_cache.py` (shared `st.cache_data` helpers:
+  heavy args take a leading underscore and the cache key must name the dataset, file and series).
+  The user writes the UI pages; guide rather than rewrite them unless asked.
+- [docs/plan/](docs/plan/): `PLAN_API_TS_ASD.md` (API, TypeScript UI, NIST ASD, MCP, versioning)
+  and `WORK_CHUNKS.md` (ordered, commit-sized checklist).
 - A legacy `nist_handbook.sqlite` / `nist_cache/` may still sit in the repo root (gitignored).
 
 ## Data model
@@ -53,7 +62,9 @@ the same library, ICP-MS (Agilent 7000).
 - Raw `.tdms` files are read-only. Never write, move or delete them.
 - Analysis code returns data (arrays/DataFrames); plotting returns a `matplotlib.figure.Figure`
   built without pyplot. No `plt.show()`, no print-only functions.
-- Nothing in `core`, `nist` or the analysis modules imports matplotlib, Streamlit or MCP.
+- Nothing in `core`, `nist` or the analysis modules imports matplotlib, Streamlit, FastAPI or MCP.
+  Pydantic is allowed there. FastAPI and MCP code go in their own subpackages (`libs_viewer/api/`,
+  `libs_viewer/mcp/`) behind optional extras.
 - Tier 3 (user-only) actions, such as building the NIST DB, must never be exposed as LLM/MCP tools.
 - Study-level loading must be explicit (manifest CSV or file-name pattern), raising if neither is
   given. Don't add filename guessing.
