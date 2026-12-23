@@ -79,6 +79,7 @@ def thin_minmax(x: np.ndarray, y: np.ndarray,
     '''
     Reduce a dense spectrum to at most `2 * max_buckets` points by keeping each bucket's
     minimum and maximum in wavelength order, so narrow emission peaks never disappear.
+    NaN pixels are skipped unless a whole bucket is NaN.
 
     If `len(x) <= 2 * max_buckets`, the arrays are returned unchanged (as float arrays).
     '''
@@ -92,15 +93,16 @@ def thin_minmax(x: np.ndarray, y: np.ndarray,
     if n <= 2 * max_buckets:
         return x_arr, y_arr
 
+    nan = np.isnan(y_arr)                # argmin / argmax would return the NaN, not the peak
+    y_lo, y_hi = np.where(nan, np.inf, y_arr), np.where(nan, -np.inf, y_arr)
     edges = np.linspace(0, n, max_buckets + 1, dtype=int)
     idx = np.empty(2 * max_buckets, dtype=int)
     pos = 0
     for a, b in zip(edges[:-1], edges[1:]):
         if b <= a:
             continue
-        seg = y_arr[a:b]
-        i_min = a + int(np.argmin(seg))
-        i_max = a + int(np.argmax(seg))
+        i_min = a + int(np.argmin(y_lo[a:b]))
+        i_max = a + int(np.argmax(y_hi[a:b]))
         if i_min <= i_max:
             idx[pos], idx[pos + 1] = i_min, i_max
         else:
@@ -111,8 +113,8 @@ def thin_minmax(x: np.ndarray, y: np.ndarray,
 
 
 def _native_scalar(value: Any) -> int | float | str | bool | None:
-    '''Convert numpy / pandas scalars to plain JSON-serializable Python values.'''
-    if value is None or (isinstance(value, (float, np.floating)) and np.isnan(value)):
+    '''Convert numpy / pandas scalars to plain JSON values (NaN and infinity become None).'''
+    if value is None or (isinstance(value, (float, np.floating)) and not np.isfinite(value)):
         return None
     if isinstance(value, (bool, np.bool_)):
         return bool(value)
@@ -149,22 +151,24 @@ def describe_file(f: LIBSFile, key: str | None = None) -> dict[str, Any]:
         'varying_params': varying,
         'saturated_ranges_nm': sat_ranges,
         'n_saturated_spectra': int(sat_df['saturated'].sum()),
-        'max_peak_counts': float(sat_df['peak'].max()) if len(sat_df) else 0.0,
+        'max_peak_counts': _native_scalar(sat_df['peak'].max()) if len(sat_df) else 0.0,
     }
 
 
 def _param_ui_hints(name: str, default: Any) -> dict[str, Any]:
-    '''Suggested UI control metadata for a baseline parameter.'''
+    '''Suggested UI control metadata for a baseline parameter; its range always holds `default`.'''
     if name == 'lam':
-        return {'scale': 'log', 'options': [1e4, 1e5, 1e6, 1e7, 1e8, 1e9]}
+        return {'scale': 'log', 'options': sorted({1e4, 1e5, 1e6, 1e7, 1e8, 1e9, float(default)})}
     if isinstance(default, int) and not isinstance(default, bool):
         if name == 'max_half_window':
-            return {'min': 1, 'max': 100, 'step': 1}
-        return {'min': 0, 'max': 1_000_000, 'step': 1}
+            return {'min': min(1, default), 'max': max(100, default), 'step': 1}
+        return {'min': min(0, default), 'max': max(1_000_000, default), 'step': 1}
     if isinstance(default, float):
         if name == 'p':
-            return {'min': 0.0, 'max': 1.0, 'step': 0.01}
-        return {'min': 0.0, 'max': 1_000_000.0, 'step': default / 100 or 0.01}
+            # an asymmetry weight: the fit raises at exactly 0 or 1
+            return {'min': min(0.01, default), 'max': max(0.99, default), 'step': 0.01}
+        return {'min': min(0.0, default), 'max': max(1_000_000.0, default),
+                'step': abs(default) / 100 or 0.01}
     return {}
 
 

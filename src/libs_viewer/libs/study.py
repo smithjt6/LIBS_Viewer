@@ -19,6 +19,7 @@ Everything it decided is recorded in `StudyResult.settings` and `StudyResult.not
 `save()` writes both next to the tables. No plotting here (see plotting.plot_study).
 '''
 
+import inspect
 import io
 import json
 import tempfile
@@ -232,12 +233,17 @@ def run_study(folder: str | Path, elements: list[str] | None = None, baseline: s
             scatter. A last call has done == total. E.g. to drive a progress bar in a UI:
             `progress=lambda done, total, msg: bar.progress(done / total, text=msg)`.
         recipe: optional `LIBSRecipe` supplying baseline, baseline_params, lines, ref,
-            n_lines, min_prominence, interferents, total_row and scatter.
+            n_lines, min_prominence, interferents, total_row and scatter. Setting any of those
+            as an argument too raises ValueError; change the recipe instead
+            (`recipe.model_copy(update={'ref': 350.0})`).
 
     Returns:
         StudyResult. Raises ValueError / FileNotFoundError for an ambiguous or incomplete study.
     '''
     if recipe is not None:
+        _check_no_overrides(baseline=baseline, baseline_params=baseline_params, lines=lines, ref=ref,
+                            n_lines=n_lines, min_prominence=min_prominence,
+                            interferents=interferents, total_row=total_row, scatter=scatter)
         baseline = recipe.baseline
         baseline_params = dict(recipe.baseline_params)
         lines = recipe.lines
@@ -290,6 +296,16 @@ def run_study(folder: str | Path, elements: list[str] | None = None, baseline: s
     return StudyResult(settings=settings, plan=plan, overview=overview_table(files),
                        line_tables=line_tables, areas=areas, r_direct=r_direct, r_rel=r_rel,
                        scatter=scatter_df, notes=notes, wl=wl, sample_data=samples)
+
+
+def _check_no_overrides(**given) -> None:
+    '''Raises if a `run_study` argument that `recipe` also supplies differs from its default.'''
+    params = inspect.signature(run_study).parameters
+    clash = [name for name, value in given.items()
+             if (value is not None if params[name].default is None else value != params[name].default)]
+    if clash:
+        raise ValueError(f'{", ".join(clash)} given alongside recipe=, which already sets '
+                         f'{"it" if len(clash) == 1 else "them"}; change the recipe instead')
 
 
 def _baseline_text(settings: dict) -> str:

@@ -27,14 +27,14 @@ class LIBSRecipe(BaseModel):
     '''
     model_config = ConfigDict(extra='forbid')
 
-    schema_version: int = Field(default=SCHEMA_VERSION, ge=1)
+    schema_version: int = Field(default=SCHEMA_VERSION, ge=1, le=SCHEMA_VERSION)
     instrument: Literal['libs'] = 'libs'
     baseline: str = 'snip'
     baseline_params: dict[str, int | float] = Field(default_factory=dict)
     lines: dict[str, list[float] | dict[str, float]] | None = None
-    ref: float = 300.0
+    ref: float = Field(default=300.0, allow_inf_nan=False)
     n_lines: int = Field(default=4, ge=1)
-    min_prominence: float = Field(default=0.25, gt=0)
+    min_prominence: float = Field(default=0.25, ge=0, allow_inf_nan=False)
     interferents: list[str] | None = None
     total_row: Literal['Total', 'Total (excl. sat.)'] = TOTAL_EXCL
     scatter: bool = True
@@ -54,25 +54,19 @@ class LIBSRecipe(BaseModel):
     def from_settings(cls, settings: Mapping[str, Any]) -> 'LIBSRecipe':
         '''
         Build a `LIBSRecipe` from a `StudyResult.settings` dict or loaded `settings.json`.
-        Handles both current files (`schema_version` + `instrument`) and legacy v0.2.0 files.
+        Handles both current files (`schema_version` + `instrument`) and legacy files without a
+        `schema_version` (version 0). Keys that are missing or null take the model's defaults;
+        a file written by a newer schema raises instead of being half understood.
         '''
-        lines = settings.get('chosen_lines') if 'chosen_lines' in settings else settings.get('lines')
-        total_row = settings.get('total_row', TOTAL_EXCL)
-        if total_row not in (TOTAL, TOTAL_EXCL):
-            raise ValueError(f'total_row must be {TOTAL!r} or {TOTAL_EXCL!r}, got {total_row!r}')
-        return cls(
-            schema_version=int(settings.get('schema_version', SCHEMA_VERSION)),
-            instrument=settings.get('instrument', 'libs'),
-            baseline=settings.get('baseline', 'snip'),
-            baseline_params=dict(settings.get('baseline_params') or {}),
-            lines=lines,
-            ref=float(settings.get('ref', 300.0)),
-            n_lines=int(settings.get('n_lines', 4)),
-            min_prominence=float(settings.get('min_prominence', 0.25)),
-            interferents=list(settings['interferents']) if settings.get('interferents') else None,
-            total_row=total_row,
-            scatter=bool(settings.get('scatter', True)),
-        )
+        values = {name: settings[name] for name in cls.model_fields
+                  if name != 'lines' and settings.get(name) is not None}
+        if values.get('schema_version') == 0:
+            values['schema_version'] = SCHEMA_VERSION
+        # In a saved settings.json 'lines' is what each *sample* measured; the per-element choice
+        # is 'chosen_lines'. Only a bare recipe dict (no provenance keys) has per-element 'lines'.
+        saved = 'chosen_lines' in settings or 'libs_viewer' in settings
+        values['lines'] = settings.get('chosen_lines' if saved else 'lines')
+        return cls(**values)
 
     def to_run_study_kwargs(self) -> dict[str, Any]:
         '''Keyword arguments matching `run_study(...)`.'''

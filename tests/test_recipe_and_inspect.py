@@ -16,7 +16,9 @@ from libs_viewer.libs import (
     TOTAL_EXCL,
     baseline_methods_info,
     describe_file,
+    global_baseline,
     normalize_view,
+    register_baseline,
     run_study,
     select_spectra,
     thin_minmax,
@@ -116,6 +118,59 @@ def test_run_study_accepts_recipe_and_roundtrips_settings_json(tmp_path, nist_db
     np.testing.assert_allclose(result.r_rel.to_numpy(), result2.r_rel.to_numpy())
 
 
+def test_from_settings_versions_and_nulls():
+    # version 0 (or none, or null) is migrated; a newer schema is refused, not half understood
+    for old in ({}, {'schema_version': 0}, {'schema_version': None, 'ref': None}):
+        r = LIBSRecipe.from_settings(old)
+        assert r.schema_version == SCHEMA_VERSION and r.ref == 300.0
+    with pytest.raises(ValidationError):
+        LIBSRecipe.from_settings({'schema_version': SCHEMA_VERSION + 1})
+    with pytest.raises(ValidationError):
+        LIBSRecipe.from_settings({'instrument': 'icpms'})
+    with pytest.raises(ValidationError):
+        LIBSRecipe.from_settings({'n_lines': 4.7})           # not silently truncated to 4
+    with pytest.raises(ValidationError):
+        LIBSRecipe(ref=float('nan'))
+
+
+def test_from_settings_never_reads_per_sample_lines_as_the_choice():
+    measured = {'Ce 1 wt%': {'Ce II 418.66': 418.6596}}
+    assert LIBSRecipe.from_settings({'libs_viewer': '0.2.0', 'lines': measured}).lines is None
+    assert LIBSRecipe.from_settings({'chosen_lines': None, 'lines': measured}).lines is None
+    # a bare recipe dict has no provenance keys: its lines are per element
+    assert LIBSRecipe.from_settings({'lines': {'Ce': [418.66]}}).lines == {'Ce': [418.66]}
+
+
+def _write_study(folder):
+    for t, scale in ((300, 1.0), (350, 2.0)):
+        y = 100.0 + sum(gaussian(WL, c, 20.0 * scale, sigma=0.03) for c in CE_LINES)
+        write_tdms(folder / 'Ce' / 's1' / f'Ce_s1_{t}C.tdms', y, wl=WL)
+    return folder
+
+
+def test_recipe_and_kwargs_give_the_same_study(tmp_path, nist_db):
+    recipe = LIBSRecipe(baseline='airpls', baseline_params={'lam': 1e5}, ref=350.0, n_lines=2,
+                        min_prominence=0, interferents=['Gd'], total_row=TOTAL, scatter=False)
+    common = {'pattern': '{element}/{sample}/*{temperature}*', 'db_path': nist_db}
+    folder = _write_study(tmp_path)
+    a = run_study(folder, recipe=recipe, **common)
+    b = run_study(folder, **recipe.to_run_study_kwargs(), **common)
+    np.testing.assert_allclose(a.r_rel.to_numpy(), b.r_rel.to_numpy())
+    assert {**a.settings, 'created': ''} == {**b.settings, 'created': ''}
+    # every recipe field survives settings (automatic line selection stays automatic)
+    assert LIBSRecipe.from_settings(a.settings) == recipe
+
+
+@pytest.mark.parametrize('extra', [
+    {'ref': 350}, {'baseline': 'airpls'}, {'baseline_params': {'max_half_window': 60}},
+    {'lines': {'Ce': [418.66]}}, {'scatter': False},
+])
+def test_run_study_refuses_arguments_the_recipe_already_sets(tmp_path, nist_db, extra):
+    with pytest.raises(ValueError, match=f'{next(iter(extra))} given alongside recipe='):
+        run_study(tmp_path, pattern='{element}/{sample}/*{temperature}*', recipe=LIBSRecipe(),
+                  db_path=nist_db, **extra)
+
+
 # ------------------------------------------------------------------ libs.inspect
 def _make_multi_shot_file(tmp_path) -> LIBSFile:
     base = 100.0 + gaussian(WL, 400.0, 50.0, sigma=0.05)
@@ -203,3 +258,50 @@ def test_baseline_methods_info_matches_registry():
     assert by_name['snip']['params'][0]['name'] == 'max_half_window'
     assert by_name['airpls']['params'][0]['scale'] == 'log'
     assert 'options' in by_name['airpls']['params'][0]
+
+
+def test_select_spectra_scales_accumulated_files_to_counts_per_shot(tmp_path):
+    y = np.full(len(WL), 100.0)
+    f = LIBSFile.from_tdms(write_tdms(tmp_path / 'acc.tdms', y, n_cols=3, shots=10, wl=WL))
+    for view in ('mean', 'locations', 'single_shot'):
+        for spectrum in select_spectra(f, view).values():
+            np.testing.assert_allclose(spectrum, 100.0, rtol=0.02)    # not 1000
+
+
+def test_thin_minmax_keeps_peaks_next_to_nan_pixels():
+    x, y = np.arange(100.0), np.ones(100)
+    y[10], y[12], y[40:60] = np.nan, 99.0, np.nan       # buckets of 20: one mixed, one all NaN
+    xt, yt = thin_minmax(x, y, max_buckets=5)
+    assert np.nanmax(yt) == 99.0 and xt[np.nanargmax(yt)] == 12.0
+    assert np.isnan(yt).sum() == 2                      # the all-NaN bucket stays a gap
+
+
+def test_describe_file_has_no_nan_or_infinity(tmp_path):
+    f = _make_multi_shot_file(tmp_path)
+    f.acquisitions['Energy'] = np.inf
+    f.acquisitions['Param 10'] = np.nan
+    info = describe_file(f)
+    json.dumps(info, allow_nan=False)                   # strict JSON, as an HTTP API sends
+    assert info['params']['Energy'] is None and info['params']['Param 10'] is None
+    assert info['key'] == 'multi.tdms'
+
+
+def test_baseline_hints_stay_usable(monkeypatch):
+    # custom methods: the suggested range must hold the default (a slider raises otherwise)
+    monkeypatch.setitem(BASELINES, 'custom', None)      # restores the registry afterwards
+    del BASELINES['custom']
+    register_baseline('custom', 'Test.', lam=5e5, p=0.001, shift=-2.0, big=5_000_000)(
+        lambda wl, y, **params: 0 * y)
+    methods = {m['name']: m for m in baseline_methods_info()}
+    for m in methods.values():
+        for p in m['params']:
+            if 'options' in p:
+                assert p['default'] in p['options'] and p['options'] == sorted(p['options'])
+            else:
+                assert p['min'] <= p['default'] <= p['max'] and p['step'] > 0
+
+    # both ends of the asls slider must fit (p = 0 or 1 raises)
+    p = next(p for p in methods['asls']['params'] if p['name'] == 'p')
+    y = 100.0 + gaussian(WL, 400.0, 50.0)
+    for end in (p['min'], p['max']):
+        assert np.isfinite(global_baseline(WL, y, 'asls', p=end)[1]).all()
