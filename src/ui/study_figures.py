@@ -67,30 +67,34 @@ def ratio_figure(result, log_y: bool = True) -> go.Figure:
     fig.update_yaxes(title_text=f"ratio to {result.settings['ref']:g} °C", col=1)
     fig.update_yaxes(type="log" if log_y else "linear")
     fig.update_layout(height=420, margin={"l": 55, "r": 20, "t": 50, "b": 50},
-                      legend={"orientation": "h", "y": -0.25})
+                      legend={"orientation": "h", "y": -0.25},
+                      uirevision="|".join(samples))
     return fig
 
 
 def baseline_figure(wl, intensities, method: str, params: dict, log_y: bool = True,
-                    title: str | None = None) -> go.Figure:
+                    title: str | None = None,
+                    corrected: np.ndarray | None = None,
+                    baseline: np.ndarray | None = None) -> go.Figure:
     '''Spectrum with its fitted baseline (top) and the baseline-corrected spectrum (bottom).'''
     wl = np.asarray(wl, dtype=float)
     y = np.asarray(intensities, dtype=float)
-    corrected, baseline = global_baseline(wl, y, method=method, **params)
+    if corrected is None or baseline is None:
+        corrected, baseline = global_baseline(wl, y, method=method, **params)
     fig = make_subplots(rows=2, cols=1, shared_xaxes=True, row_heights=[2, 1],
                         vertical_spacing=0.1,
                         subplot_titles=(title or "Spectrum and baseline", "Baseline-corrected"))
     detail = ", ".join(f"{k}={v:g}" for k, v in params.items())
-    fig.add_trace(go.Scatter(x=wl, y=y, mode="lines", name="spectrum",
-                             line={"color": SPECTRUM_COLOR, "width": 1}, hovertemplate=HOVER),
+    fig.add_trace(go.Scattergl(x=wl, y=y, mode="lines", name="spectrum",
+                               line={"color": SPECTRUM_COLOR, "width": 1}, hovertemplate=HOVER),
                   row=1, col=1)
-    fig.add_trace(go.Scatter(x=wl, y=baseline, mode="lines",
-                             name=f"{method} baseline ({detail})",
-                             line={"color": BASELINE_COLOR, "width": 2.5, "dash": "dash"},
-                             hovertemplate=HOVER), row=1, col=1)
-    fig.add_trace(go.Scatter(x=wl, y=np.asarray(corrected), mode="lines", name="corrected",
-                             line={"color": CORRECTED_COLOR, "width": 1}, showlegend=False,
-                             hovertemplate=HOVER), row=2, col=1)
+    fig.add_trace(go.Scattergl(x=wl, y=np.asarray(baseline), mode="lines",
+                               name=f"{method} baseline ({detail})",
+                               line={"color": BASELINE_COLOR, "width": 2.5, "dash": "dash"},
+                               hovertemplate=HOVER), row=1, col=1)
+    fig.add_trace(go.Scattergl(x=wl, y=np.asarray(corrected), mode="lines", name="corrected",
+                               line={"color": CORRECTED_COLOR, "width": 1}, showlegend=False,
+                               hovertemplate=HOVER), row=2, col=1)
     fig.update_xaxes(title_text="Wavelength (nm)", row=2, col=1)
     fig.update_yaxes(title_text="Intensity (counts)", type="log" if log_y else "linear",
                      range=_fit(np.concatenate([y, baseline]), log_y), row=1, col=1)
@@ -98,7 +102,8 @@ def baseline_figure(wl, intensities, method: str, params: dict, log_y: bool = Tr
     fig.update_layout(height=600, hovermode="x unified", dragmode="zoom",
                       margin={"l": 55, "r": 20, "t": 50, "b": 50},
                       legend={"orientation": "h", "y": 1.08, "x": 1, "xanchor": "right"},
-                      modebar_remove=["lasso2d", "select2d"])
+                      modebar_remove=["lasso2d", "select2d"],
+                      uirevision=title or "baseline")
     return fig
 
 
@@ -108,8 +113,8 @@ def lines_figure(wl, intensities, lines: dict[str, float], wl_bounds: tuple[floa
     wl = np.asarray(wl, dtype=float)
     y = np.asarray(intensities, dtype=float)
     keep = (wl >= wl_bounds[0]) & (wl <= wl_bounds[1])
-    fig = go.Figure(go.Scatter(x=wl[keep], y=y[keep], mode="lines", name="spectrum",
-                               line={"color": SPECTRUM_COLOR, "width": 1}, hovertemplate=HOVER))
+    fig = go.Figure(go.Scattergl(x=wl[keep], y=y[keep], mode="lines", name="spectrum",
+                                 line={"color": SPECTRUM_COLOR, "width": 1}, hovertemplate=HOVER))
     for label, nm in lines.items():
         if not wl_bounds[0] <= nm <= wl_bounds[1]:
             continue
@@ -124,5 +129,6 @@ def lines_figure(wl, intensities, lines: dict[str, float], wl_bounds: tuple[floa
     fig.update_layout(height=450, hovermode="x unified", dragmode="zoom",
                       margin={"l": 55, "r": 20, "t": 50 if title else 20, "b": 50},
                       title={"text": title} if title else None,
-                      modebar_remove=["lasso2d", "select2d"])
+                      modebar_remove=["lasso2d", "select2d"],
+                      uirevision=f"{title or 'lines'}|{wl_bounds[0]:.2f}-{wl_bounds[1]:.2f}")
     return fig

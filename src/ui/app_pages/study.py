@@ -13,8 +13,46 @@ import streamlit as st
 from libs_viewer.core.manifest import labelled_rows, missing_labels
 from libs_viewer.libs import run_study
 from study_figures import baseline_figure, lines_figure, ratio_figure
+from ui_cache import cached_baseline
 
 PLOT_CONFIG = {"scrollZoom": True, "responsive": True}
+
+
+@st.fragment
+def _study_spectrum_inspector(result, log_y: bool) -> None:
+    '''Sample/temperature/wavelength controls isolated so tweaks don't rebuild the ratio plot.'''
+    st.subheader("One spectrum")
+    c1, c2 = st.columns(2)
+    sample = c1.selectbox("Sample", result.samples, key="study_fig_sample")
+    temps = sorted(result.spectra[sample])
+    temp = c2.selectbox("Temperature", temps, key="study_fig_temp",
+                        format_func=lambda t: f"{t:g} °C")
+    spectrum, title = result.spectra[sample][temp], f"{sample}, {temp:g} °C"
+
+    method = result.settings["baseline"]
+    params = result.settings["baseline_params"]
+    cache_key = f"study|{result.settings.get('created', '')}|{sample}|{temp}"
+    corrected, baseline = cached_baseline(
+        cache_key, result.wl, spectrum, method, tuple(sorted(params.items()))
+    )
+
+    st.caption("**Baseline check:** the top panel shows the fitted continuum; the bottom is "
+               "what the Total area integrates.")
+    st.plotly_chart(
+        baseline_figure(result.wl, spectrum, method, params, log_y=log_y, title=title,
+                        corrected=corrected, baseline=baseline),
+        key="study_baseline_plot", width="stretch", config=PLOT_CONFIG,
+        alt=f"Spectrum, fitted baseline and corrected spectrum for {title}")
+
+    st.caption("**Lines measured**, marked on the spectrum. Narrow the window to read them.")
+    wl_lo, wl_hi = float(result.wl.min()), float(result.wl.max())
+    lo, hi = st.slider("Wavelength window (nm)", wl_lo, wl_hi, (wl_lo, wl_hi),
+                       key="study_wl_window")
+    st.plotly_chart(
+        lines_figure(result.wl, spectrum, result.lines[sample], (lo, hi), log_y=log_y,
+                     title=title),
+        key="study_lines_plot", width="stretch", config=PLOT_CONFIG,
+        alt=f"Spectrum for {title} with the measured lines marked")
 
 
 st.title("Study")
@@ -38,8 +76,9 @@ if source.manifest is not None:
     study_elements = set(source.labels["element"]) if "element" in source.labels else set()
 else:
     draft = st.session_state.get("draft_manifest")
-    gaps = missing_labels(draft) if draft is not None else {"element": []}
-    if gaps:
+    if st.session_state.get("draft_for") != (str(source.root), list(source)):
+        draft = None                                   # labels made for other data: ignore them
+    if draft is None or missing_labels(draft):         # no labels yet, or some missing
         st.warning("A study needs to know each file's element, sample and temperature. Label "
                    "the files on the Inspect page, or load a manifest on the Load page.",
                    icon=":material/warning:")
@@ -72,11 +111,15 @@ if st.button("Run study", type="primary", icon=":material/play_arrow:"):
     lines = ({el: w for el, w in marked.items() if el in study_elements}
              if use_marked and marked else None)
     bar = st.progress(0.0, text="Starting...")
+
+    def show_progress(done: int, total: int, msg: str) -> None:
+        bar.progress(done / total, text=msg)       # run_study's progress callback returns nothing
+
     try:
         result = run_study(
             folder, manifest=manifest, baseline=recipe["baseline"],
             baseline_params=recipe["baseline_params"], lines=lines, ref=float(ref),
-            progress=lambda done, total, msg: bar.progress(done / total, text=msg))
+            progress=show_progress)
     except (OSError, ValueError) as e:
         bar.empty()
         st.error(str(e), title="The study could not be set up")
@@ -100,51 +143,34 @@ if result is not None:
     st.download_button("Download results (.zip)", result.to_zip(), "libs_study.zip",
                        "application/zip", icon=":material/download:",
                        help="Tables, settings.json and plan.csv. plan.csv also works as a manifest.")
-    tabs = st.tabs(["Figures", "R_rel", "R_direct", "Areas", "Scatter", "Lines used"])
-    with tabs[0]:
-        st.subheader("Ratios against temperature")
-        st.caption("Each line's R_rel and the total's R_direct (grey dashed), relative to the "
-                   "reference temperature.")
-        log_y = st.toggle("Log scale", value=True, key="study_fig_log", persist_state="session")
-        st.plotly_chart(ratio_figure(result, log_y=log_y), key="study_ratio_plot",
-                        width="stretch", config=PLOT_CONFIG,
-                        alt="Line ratios against temperature, one panel per sample")
-
-        st.subheader("One spectrum")
-        c1, c2 = st.columns(2)
-        sample = c1.selectbox("Sample", result.samples, key="study_fig_sample")
-        temps = sorted(result.spectra[sample])
-        temp = c2.selectbox("Temperature", temps, key="study_fig_temp",
-                            format_func=lambda t: f"{t:g} °C")
-        spectrum, title = result.spectra[sample][temp], f"{sample}, {temp:g} °C"
-
-        st.caption("**Baseline check:** the top panel shows the fitted continuum; the bottom is "
-                   "what the Total area integrates.")
-        st.plotly_chart(
-            baseline_figure(result.wl, spectrum, result.settings["baseline"],
-                            result.settings["baseline_params"], log_y=log_y, title=title),
-            key="study_baseline_plot", width="stretch", config=PLOT_CONFIG,
-            alt=f"Spectrum, fitted baseline and corrected spectrum for {title}")
-
-        st.caption("**Lines measured**, marked on the spectrum. Narrow the window to read them.")
-        wl_lo, wl_hi = float(result.wl.min()), float(result.wl.max())
-        lo, hi = st.slider("Wavelength window (nm)", wl_lo, wl_hi, (wl_lo, wl_hi))
-        st.plotly_chart(
-            lines_figure(result.wl, spectrum, result.lines[sample], (lo, hi), log_y=log_y,
-                         title=title),
-            key="study_lines_plot", width="stretch", config=PLOT_CONFIG,
-            alt=f"Spectrum for {title} with the measured lines marked")
-    with tabs[1]:
-        st.caption("(line ÷ total at T) ÷ (line ÷ total at reference): change relative to the whole spectrum.")
-        st.dataframe(result.r_rel)
-    with tabs[2]:
-        st.caption("Area at T ÷ area at the reference temperature.")
-        st.dataframe(result.r_direct)
-    with tabs[3]:
-        st.dataframe(result.areas)
-    with tabs[4]:
-        st.dataframe(result.scatter)
-    with tabs[5]:
-        for element, table in result.line_tables.items():
-            st.markdown(f"**{element}**")
-            st.dataframe(table)
+    tabs = st.tabs(["Figures", "R_rel", "R_direct", "Areas", "Scatter", "Lines used"],
+                   on_change="rerun")
+    if tabs[0].open:
+        with tabs[0]:
+            st.subheader("Ratios against temperature")
+            st.caption("Each line's R_rel and the total's R_direct (grey dashed), relative to the "
+                       "reference temperature.")
+            log_y = st.toggle("Log scale", value=True, key="study_fig_log", persist_state="session")
+            st.plotly_chart(ratio_figure(result, log_y=log_y), key="study_ratio_plot",
+                            width="stretch", config=PLOT_CONFIG,
+                            alt="Line ratios against temperature, one panel per sample")
+            _study_spectrum_inspector(result, log_y=log_y)
+    if tabs[1].open:
+        with tabs[1]:
+            st.caption("(line ÷ total at T) ÷ (line ÷ total at reference): change relative to the whole spectrum.")
+            st.dataframe(result.r_rel, alt="Relative line intensity ratios by sample and temperature")
+    if tabs[2].open:
+        with tabs[2]:
+            st.caption("Area at T ÷ area at the reference temperature.")
+            st.dataframe(result.r_direct, alt="Direct area ratios by sample and temperature")
+    if tabs[3].open:
+        with tabs[3]:
+            st.dataframe(result.areas, alt="Integrated line and total areas by sample and temperature")
+    if tabs[4].open:
+        with tabs[4]:
+            st.dataframe(result.scatter, alt="Location-to-location and shot-to-shot scatter")
+    if tabs[5].open:
+        with tabs[5]:
+            for element, table in result.line_tables.items():
+                st.markdown(f"**{element}**")
+                st.dataframe(table, alt=f"Candidate and selected NIST lines for {element}")

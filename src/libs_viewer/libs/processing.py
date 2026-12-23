@@ -91,7 +91,9 @@ def _snip(wl, y, max_half_window):
 def _airpls(wl, y, lam):
     return Baseline(x_data=wl).airpls(y, lam=float(lam))[0]
 
-@register_baseline("asls", "Asymmetric least squares: ...", lam=1e6, p=0.01)
+@register_baseline("asls", "Asymmetric least squares (AsLS): fits a smooth baseline with "
+                   "asymmetric weights (p controls how tightly it hugs the bottom of the spectrum, "
+                   "lam controls smoothness).", lam=1e6, p=0.01)
 def _asls(wl, y, lam, p):
     return Baseline(x_data=wl).asls(y, lam=lam, p=p)[0]
 

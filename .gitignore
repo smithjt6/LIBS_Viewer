@@ -15,6 +15,7 @@ nist_cache/
 data/
 # generated analysis outputs (tables, charts)
 output/
+old_scratch_work/
 
 #copiloting folders
 .continue/
