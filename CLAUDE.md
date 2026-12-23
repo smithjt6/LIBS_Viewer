@@ -12,9 +12,8 @@ the same library, ICP-MS (Agilent 7000).
 
 ## Environment and commands
 
-- Conda env `libs_viewer` (Python 3.12): `C:\Users\Jack\anaconda3\envs\libs_viewer\python.exe`.
-  The package is installed editable there (`pip install -e ".[dev]"`). The base conda Python is
-  older (numpy 1.x, no pybaselines) and will not work.
+- Conda env `libs_viewer` (Python 3.11+ / 3.12), installed editable (`pip install -e ".[dev]"`).
+  An older base conda Python (e.g. numpy 1.x, no pybaselines) will not work.
 - Tests: `python -m pytest` from the repo root (no network; NIST tests build from `tests/fixtures/nist`).
 - CLI: `libs-viewer analyze | paths | nist status | nist build` (`Scripts\libs-viewer.exe` in the env).
 - `data/` (real `.tdms` files) is gitignored and may be empty; tests use synthetic files from

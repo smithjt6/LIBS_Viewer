@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,6 +7,8 @@ name = "libs_viewer"
 dynamic = ["version"]
 description = "Load, process and compare Applied Spectra LIBS (.tdms) spectra, with a local NIST line database."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 authors = [{ name = "John Smith" }]
 dependencies = [

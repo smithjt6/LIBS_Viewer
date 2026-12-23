@@ -5,9 +5,10 @@ spectra from **Applied Spectra `.tdms` files**, with a local NIST atomic-line da
 identification. The core library will be used by people through a simple UI and by LLM clients
 through an MCP server, and the same pattern extended to ICP-MS (Agilent 7000).
 
-> Status: early, working library (installable package `libs_viewer`, pytest suite) used from
+> Status: working library (installable package `libs_viewer`, pytest suite) used from
 > the notebooks in [examples/](examples/) (start with
-> [quick_study.ipynb](examples/quick_study.ipynb)) and `libs-viewer analyze`. No UI or MCP server yet. See [Roadmap](#roadmap).
+> [quick_study.ipynb](examples/quick_study.ipynb)), `libs-viewer analyze`, and an early
+> Streamlit UI in [src/ui/app.py](src/ui/app.py). No MCP server yet. See [Roadmap](#roadmap).
 
 ---
 
@@ -288,11 +289,11 @@ examples/               notebooks: quick_study, loading_data, end_to_end_temp_st
   saturation level, SNIP window), per operating principle 5
 
 ### Phase 3: Simple UI (Streamlit)
-Kept deliberately simple; it only calls the library.
-- [ ] Load: a `.tdms` file, a folder (optionally recursive) or a CSV / XLSX manifest (`LoadLIBSData`), show `overview()`
-- [ ] Inspect: file parameters, spectrum plot with NIST line overlay
-- [ ] Study: choose elements / lines / baseline, show ratio tables and bar charts, export
-- [ ] Settings (user only): NIST database status, build / rebuild, page cache location and size
+Kept deliberately simple; it only calls the library (`streamlit run src/ui/app.py`).
+- [x] Load: a `.tdms` file, a folder (optionally recursive) or a CSV / XLSX manifest (`LoadLIBSData`), show `overview()`
+- [x] Inspect: spectrum plot (Mean / Locations / Single shot), baseline preview, NIST line overlay, and draft manifest editor
+- [x] Study: apply Inspect recipe, show ratio/baseline/line plots and tables, export `.zip`
+- [ ] Settings & NIST Tables (user only): NIST database status, build / rebuild, page cache location and size, NIST table browser
 
 ### Phase 4: Baseline benchmark (user-only)
 Choose a continuum method on evidence rather than habit. There's no ground-truth continuum in
