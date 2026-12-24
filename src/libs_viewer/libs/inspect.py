@@ -95,20 +95,23 @@ def thin_minmax(x: np.ndarray, y: np.ndarray,
 
     nan = np.isnan(y_arr)                # argmin / argmax would return the NaN, not the peak
     y_lo, y_hi = np.where(nan, np.inf, y_arr), np.where(nan, -np.inf, y_arr)
+    # NOTE: vectorised (one padded buckets x max_len grid) instead of a Python loop per bucket:
+    # ~10-20x faster at UI sizes (12k points, 500-1000 buckets: ~0.15 ms vs 2-3 ms), identical
+    # output including NaN buckets. The grid costs a few temporaries of ~n elements each.
+    # TODO: past ~1e6 points it measured slower than the loop (~17 ms vs ~9 ms). Fall back to
+    # the per-bucket loop (or np.minimum.reduceat) above a size threshold if such inputs appear.
     edges = np.linspace(0, n, max_buckets + 1, dtype=int)
+    starts = edges[:-1]
+    lengths = edges[1:] - starts         # every bucket has length >= 2 since n > 2 * max_buckets
+    offsets = np.arange(int(lengths.max()))
+    valid = offsets[None, :] < lengths[:, None]
+    grid = np.minimum(starts[:, None] + offsets[None, :], n - 1)
+
+    i_min = starts + np.argmin(np.where(valid, y_lo[grid], np.inf), axis=1)
+    i_max = starts + np.argmax(np.where(valid, y_hi[grid], -np.inf), axis=1)
     idx = np.empty(2 * max_buckets, dtype=int)
-    pos = 0
-    for a, b in zip(edges[:-1], edges[1:]):
-        if b <= a:
-            continue
-        i_min = a + int(np.argmin(y_lo[a:b]))
-        i_max = a + int(np.argmax(y_hi[a:b]))
-        if i_min <= i_max:
-            idx[pos], idx[pos + 1] = i_min, i_max
-        else:
-            idx[pos], idx[pos + 1] = i_max, i_min
-        pos += 2
-    idx = idx[:pos]
+    idx[0::2] = np.minimum(i_min, i_max)
+    idx[1::2] = np.maximum(i_min, i_max)
     return x_arr[idx], y_arr[idx]
 
 

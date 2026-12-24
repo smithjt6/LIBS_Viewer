@@ -53,6 +53,9 @@ local-first desktop application + MCP tool suite that supports **LIBS first** an
 - **Memory limit**: Datasets with many shots can reach hundreds of MB. Bound the store with an
   **LRU eviction policy** (by entry count and/or estimated byte size) plus an explicit
   `DELETE /api/libs/datasets/{id}` unload endpoint so long sessions don't grow unbounded.
+- **Keep `JobRunner` out of the RAM budget**: Background job workers store heavy results (e.g.
+  `StudyResult`) in `SessionStore` and return only lightweight handles/summaries (`{'study_id': ...}`),
+  so `JobRunner` history never holds large objects alive outside `SessionStore`'s byte limit.
 - Load returns `dataset_id`, `overview`, and `warnings`.
 - **Binary transfer for arrays**: Send spectrum/baseline/corrected arrays as binary (`Float32` via
   `application/octet-stream` or Apache Arrow), **not** JSON float lists (~10× smaller, sub-ms
@@ -168,6 +171,9 @@ for **NIST ASD**:
   - Register Tier 0–2 tools once with Pydantic input/output models and concise docstrings.
   - MCP server runs over stdio in-process (no GUI required) and exposes only Tiers 0–2; never sends
     raw 12,288-point arrays (returns handles, peak tables, ratio tables, notes, saved PNG figures).
+  - **Error path sanitization**: Keep detailed `str(exc)` errors for the local UI/CLI, but sanitize
+    errors at the MCP boundary by relativizing paths within the configured data/output folders and
+    redacting out-of-root absolute host paths.
 - **Chunked Markdown documentation (`src/libs_viewer/docs/`)**:
   - Small topical chunks so LLMs load only the context they need:
     - `loading_and_manifests.md`

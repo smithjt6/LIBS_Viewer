@@ -23,6 +23,7 @@ import inspect
 import io
 import json
 import tempfile
+import threading
 import warnings
 import zipfile
 from collections import Counter
@@ -35,6 +36,7 @@ import numpy as np
 import pandas as pd
 
 from .. import __version__
+from ..core.jobs import JobCancelled
 from ..nist.query import lines_near, resolve_db
 from .analysis import (TOTAL_EXCL, RatioWarning, analyze_sample, areas_table, line_windows,
                        ratio_tables)
@@ -49,6 +51,11 @@ from .recipe import LIBSRecipe, SCHEMA_VERSION
 # Settings that must match for two spectra of one sample to be comparable.
 KEY_SETTINGS = ('Gate Delay (usec)', 'Energy')
 
+
+class StudyCancelled(JobCancelled):
+    '''Raised when `run_study` is stopped mid-run via its `cancel_event`.'''
+
+
 # progress(done, total, message): called before each step of `run_study`; done counts the
 # steps finished so far, and a last call has done == total.
 Progress = Callable[[int, int, str], None]
@@ -58,15 +65,27 @@ def _no_progress(message: str) -> None:
     pass
 
 
-def _counter(progress: Progress | None, total: int) -> Callable[[str], None]:
-    '''A step(message) function that reports to `progress` and counts the steps.'''
-    if progress is None:
+# NOTE: cancellation is only checked between steps (before each file load, element, sample and
+# scatter step), so one very large file read or one baseline fit cannot be interrupted.
+# TODO: if a single step can take many seconds on big files, also check inside the slow loops
+# (e.g. per spectrum in the baseline / area passes), at the cost of a threading.Event check each.
+def _check_cancelled(cancel_event: threading.Event | None) -> None:
+    if cancel_event is not None and cancel_event.is_set():
+        raise StudyCancelled('Study cancelled')
+
+
+def _counter(progress: Progress | None, total: int,
+             cancel_event: threading.Event | None = None) -> Callable[[str], None]:
+    '''A step(message) function that checks cancellation, reports to `progress`, and counts steps.'''
+    if progress is None and cancel_event is None:
         return _no_progress
     done = 0
 
     def step(message: str) -> None:
         nonlocal done
-        progress(min(done, total), total, message)
+        _check_cancelled(cancel_event)
+        if progress is not None:
+            progress(min(done, total), total, message)
         done += 1
     return step
 
@@ -199,7 +218,8 @@ def run_study(folder: str | Path, elements: list[str] | None = None, baseline: s
               n_lines: int = 4, min_prominence: float = 0.25, interferents: list[str] | None = None,
               total_row: str = TOTAL_EXCL, scatter: bool = True,
               db_path: str | Path | None = None, progress: Progress | None = None,
-              recipe: LIBSRecipe | None = None) -> StudyResult:
+              recipe: LIBSRecipe | None = None,
+              cancel_event: threading.Event | None = None) -> StudyResult:
     '''
     Runs a complete temperature study on a folder of Applied Spectra .tdms files.
 
@@ -236,10 +256,14 @@ def run_study(folder: str | Path, elements: list[str] | None = None, baseline: s
             n_lines, min_prominence, interferents, total_row and scatter. Setting any of those
             as an argument too raises ValueError; change the recipe instead
             (`recipe.model_copy(update={'ref': 350.0})`).
+        cancel_event: optional `threading.Event` checked before each stage/step; when set,
+            raises `StudyCancelled` so a background study stops cleanly.
 
     Returns:
-        StudyResult. Raises ValueError / FileNotFoundError for an ambiguous or incomplete study.
+        StudyResult. Raises ValueError / FileNotFoundError for an ambiguous or incomplete study,
+        or `StudyCancelled` if `cancel_event` is set.
     '''
+    _check_cancelled(cancel_event)
     if recipe is not None:
         _check_no_overrides(baseline=baseline, baseline_params=baseline_params, lines=lines, ref=ref,
                             n_lines=n_lines, min_prominence=min_prominence,
@@ -264,7 +288,7 @@ def run_study(folder: str | Path, elements: list[str] | None = None, baseline: s
     notes: list[str] = []
     n_files, n_samples = len(plan), plan['sample'].nunique()
     total = n_files + len(elements) + n_samples + (n_files if scatter else 0)
-    step = _counter(progress, total)
+    step = _counter(progress, total, cancel_event)
 
     files, plan['use_columns'] = _load_files(folder, plan, notes, step)
     wl = next(iter(files.values())).wavelengths
@@ -279,6 +303,7 @@ def run_study(folder: str | Path, elements: list[str] | None = None, baseline: s
                                       notes, step)
     scatter_df = (_scatter(samples, wl, baseline, baseline_params, ref, total_row, step) if scatter
                   else pd.DataFrame())
+    _check_cancelled(cancel_event)
     if progress is not None:
         progress(total, total, 'Done')
 

@@ -65,13 +65,17 @@ mapped to the 5 overarching phases.
     `localhost:<port>`), and **no CORS**.
   - Implement `/api/core/status`, `/api/core/jobs/{job_id}` (status + cancel), and `/api/nist/...`
     (`status`, `elements`, `lines`, Tier-3 `build` background job).
+  - **Memory boundary**: background job wrappers store heavy outputs in `SessionStore` inside the
+    worker and return only lightweight handles/summaries (e.g. `{'study_id': sid}` or NIST build
+    counts), keeping `JobRunner` history out of the RAM budget.
   - *Done when*: FastAPI `TestClient` suite verifies auth/host rejection and NIST routes against
     offline fixtures.
 
 - [ ] **Chunk 2.4 — `/api/libs/...` routes, binary Float32 arrays & OpenAPI export**
   - Implement dataset load/unload (`/api/libs/datasets`), draft-manifest pattern fill,
     `/api/libs/baselines`, binary `Float32` spectrum & cached plain-`def` baseline endpoints,
-    background `run_study` with streamed progress (`fetch` + `X-Session-Token`), and `.zip` export.
+    background `run_study` with streamed progress (`fetch` + `X-Session-Token`; worker stores
+    `StudyResult` in `SessionStore` and returns only `{'study_id': ...}`), and `.zip` export.
   - Add script to dump OpenAPI JSON for `openapi-typescript`.
   - *Done when*: `TestClient` covers Load -> Inspect -> Baseline -> Study -> Cancel -> Export on
     synthetic `.tdms` files.
@@ -172,7 +176,9 @@ mapped to the 5 overarching phases.
 
 - [ ] **Chunk 5.3 — Next-milestone check-in (Post-`v0.3.0`)**
   - Choose next branch from the independent follow-ons:
-    1. **MCP Server** (`libs_viewer/mcp/`, Tiers 0–2 + chunked doc resources)
+    1. **MCP Server** (`libs_viewer/mcp/`, Tiers 0–2 + chunked doc resources). Sanitize/relativize
+       file paths in returned errors at the MCP boundary (against the configured data/output roots)
+       so absolute host paths aren't leaked to LLMs while local UI errors stay detailed.
     2. **NIST ASD** (`nist_asd.sqlite` + SQLite `ATTACH` + Boltzmann-weighted interferents + levels).
        Building it is Tier 3: reuse the Chunk 2.2 job runner and the existing `/api/nist/build`
        route (e.g. a `source=asd` option) and `libs-viewer nist build`, rather than adding a second

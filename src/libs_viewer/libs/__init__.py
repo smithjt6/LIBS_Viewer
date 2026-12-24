@@ -28,7 +28,7 @@ from .analysis import (TOTAL, TOTAL_EXCL, RatioWarning, analyze_sample, areas_ta
 from .inspect import (SpectrumView, baseline_methods_info, describe_file, normalize_view,
                       select_spectra, thin_minmax)
 from .recipe import LIBSRecipe, SCHEMA_VERSION
-from .study import Sample, StudyResult, run_study
+from .study import Sample, StudyCancelled, StudyResult, run_study
 
 __all__ = [
     'LIBSFile', 'LoadLIBSData', 'overview_table', 'LayoutWarning', 'SettingsWarning',
@@ -43,5 +43,5 @@ __all__ = [
     'SpectrumView', 'baseline_methods_info', 'describe_file', 'normalize_view',
     'select_spectra', 'thin_minmax',
     'LIBSRecipe', 'SCHEMA_VERSION',
-    'Sample', 'StudyResult', 'run_study',
+    'Sample', 'StudyCancelled', 'StudyResult', 'run_study',
 ]

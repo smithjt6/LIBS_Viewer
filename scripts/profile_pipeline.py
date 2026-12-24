@@ -63,21 +63,20 @@ def run_once(folder: Path, manifest: str | None, study: bool) -> None:
             raise SystemExit("--study needs --manifest")
         from libs_viewer.libs import run_study
         with JobRunner(max_workers=1) as runner:
+            def _study_job(progress, cancel):
+                res = run_study(folder, manifest=manifest, progress=progress, cancel_event=cancel)
+                return store.put_study(res, source=folder)
+
             def _run_via_runner():
-                jid = runner.submit(
-                    lambda progress, cancel: run_study(
-                        folder, manifest=manifest, progress=progress, cancel_event=cancel
-                    ),
-                    kind="libs.study",
-                )
+                jid = runner.submit(_study_job, kind="libs.study")
                 runner.wait(jid)
                 return runner.result(jid)
 
-            result = timed("run_study (via JobRunner)", _run_via_runner)
+            sid = timed("run_study + store (JobRunner)", _run_via_runner)
+        result = store.get_study(sid)
         study_nbytes = timed("estimate_nbytes (study)", estimate_nbytes, result)
-        timed("store.put_study", store.put_study, result)
         timed("result.to_zip", result.to_zip)
-        print(f"  (study ~{study_nbytes / 1e6:.1f} MB in memory)")
+        print(f"  (study {sid[:8]} ~{study_nbytes / 1e6:.1f} MB in memory)")
 
 
 def main() -> None:
