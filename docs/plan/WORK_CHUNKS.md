@@ -3,6 +3,10 @@
 Companion checklist to `PLAN_API_TS_ASD.md`, broken into small, reviewable, commit-sized chunks
 mapped to the 5 overarching phases.
 
+> **Profiling habit**: As each chunk adds a new heavy stage or hot path (e.g., `JobRunner`,
+> binary Float32 API serialization, NIST ASD queries, ICP-MS loaders), add a timing hook to
+> `scripts/profile_pipeline.py` so Chunk 5.3's performance audit has a complete end-to-end picture.
+
 ---
 
 ## Phase 1 — Hygiene Finish & Tag `v0.2.0`
@@ -11,19 +15,18 @@ mapped to the 5 overarching phases.
 - [x] **Chunk 1.1 — Public repo hygiene & Streamlit perf/bug pass** *(committed `9eaf347`)*
   - Added MIT `LICENSE`, GitHub Actions CI, cleaned `CLAUDE.md`/`README.md`/`processing.py`,
     removed empty legacy test files, and fixed all 8 Inspect/Study bugs & caching bottlenecks.
-- [ ] **Chunk 1.2 — `CHANGELOG.md`, release checks & tag `v0.2.0`**
-  - Add `CHANGELOG.md` covering `v0.2.0`.
+- [x] **Chunk 1.2 — `CHANGELOG.md`, release checks & tag `v0.2.0`** *(committed `ac741b4`, merged `73e7a0d`, tagged `v0.2.0`)*
+  - [x] Add `CHANGELOG.md` covering `v0.2.0`.
   - [x] CI runs on Linux **and Windows** (Python 3.11 + 3.12); `plotly` moved into the `[dev]` extra
     (needed by `tests/test_ui_figures.py`); `.gitattributes` pins LF line endings and marks binaries.
   - [x] `CLAUDE.md` points at `docs/plan/`, describes `src/ui/`, and adds FastAPI to the import rule.
-  - [ ] Move this plan out of the ignored `old_scratch_work/` into tracked `docs/plan/` (done on
-    disk; commit it).
-  - [ ] `README.md`: say the Streamlit UI runs from a clone (`pip install -e ".[ui]"` +
+  - [x] Move this plan out of the ignored `old_scratch_work/` into tracked `docs/plan/`.
+  - [x] `README.md`: say the Streamlit UI runs from a clone (`pip install -e ".[ui]"` +
     `streamlit run src/ui/app.py`) because `pip install git+...` ships only the library + CLI.
-  - [ ] `README.md`: replace the old Phase 1–6 roadmap with a short summary linking to
+  - [x] `README.md`: replace the old Phase 1–6 roadmap with a short summary linking to
     `docs/plan/`, so the two numbering schemes don't conflict.
-  - Verify clean package build/editable install + `pytest` passing + `examples/` sanity check.
-  - Merge `refactor-hygiene` into `main`, tag `v0.2.0`, and publish GitHub Release.
+  - [x] Verify clean package build/editable install + `pytest` passing + `examples/` sanity check.
+  - [x] Merge `refactor-hygiene` into `main`, tag `v0.2.0`, and publish GitHub Release.
   - *Done when*: CI is green on `main` and `v0.2.0` tag is pushed.
 
 ---
@@ -31,7 +34,7 @@ mapped to the 5 overarching phases.
 ## Phase 2 — Refactor Into Internal APIs
 *Branch: `feat/internal-api`*
 
-- [ ] **Chunk 2.1 — Library extraction & typed `Recipe` (`schema_version = 1`)**
+- [x] **Chunk 2.1 — Library extraction & typed `Recipe` (`schema_version = 1`)** *(committed `94d9c86`, hardened `b610bc5`)*
   - Move remaining UI selection logic (`Mean` / `Locations` / `Single shot`, file summary, optional
     peak-preserving thinning) into `libs_viewer/libs/`.
   - Add `pydantic>=2` to core dependencies in `pyproject.toml`; define versioned `Recipe` model
@@ -45,14 +48,14 @@ mapped to the 5 overarching phases.
     loading a `v0.2.0` `settings.json` fixture), `examples/*.ipynb` still run unchanged, and
     Streamlit works unchanged.
 
-- [ ] **Chunk 2.2 — Bounded `SessionStore`, `core/tools.py`, & cancellable studies**
+- [x] **Chunk 2.2 — Bounded `SessionStore`, `core/tools.py`, & cancellable studies**
   - Add `libs_viewer/core/session.py` (LRU-bounded dataset/study store + explicit unload). Each
     entry carries an instrument tag (`kind: 'libs' | 'icpms'`) so ICP-MS datasets (Chunk 4.2 and
     later) fit without redesigning the store.
   - Add `libs_viewer/core/tools.py` (Tier 0–3 registry with Pydantic I/O schemas; respects
     `CLAUDE.md` import rule — zero FastAPI/MCP imports in `core`, `nist`, or `libs`).
   - Add `StudyCancelled` exception + cancellation flag check inside `run_study`'s progress hook and
-    a `ThreadPoolExecutor`-backed local job runner.
+    a `ThreadPoolExecutor`-backed local job runner (`libs_viewer/core/jobs.py`).
   - *Done when*: unit tests pass for LRU eviction, explicit unload, `kind` tagging, tier filtering
     (0–2 vs 3), and mid-study cancellation.
 
@@ -135,7 +138,11 @@ mapped to the 5 overarching phases.
     - `study_recipes_and_provenance.md`
   - Expose via `GET /api/core/docs` & `GET /api/core/docs/{topic}` and wire a Help drawer into the
     TypeScript UI (the exact same chunks later power MCP Resources + `get_guide`).
-  - *Done when*: All chunks render in the UI Help drawer and pass a doc-index test.
+  - **Revise `examples/`**: update the example notebooks (`examples/loading_data.ipynb`,
+    `examples/quick_study.ipynb`, `examples/end_to_end_temp_study.ipynb`) and sample manifests so
+    they match the current `LIBSRecipe` / internal API patterns and link cleanly to the new docs.
+  - *Done when*: All chunks render in the UI Help drawer, pass a doc-index test, and `examples/`
+    are updated and verified.
 
 - [ ] **Chunk 4.2 — ICP-MS placeholders & roadmap docs**
   - Add `src/libs_viewer/docs/icpms/overview_roadmap.md` (Agilent 7000 `.xlsx` format contract,
@@ -146,17 +153,24 @@ mapped to the 5 overarching phases.
 
 ---
 
-## Phase 5 — Version Tag (`v0.3.0`), Rename Check & Next Milestones
+## Phase 5 — Refactor Pass, Version Tag (`v0.3.0`), Rename Check & Next Milestones
 *Branch: `main`*
 
-- [ ] **Chunk 5.1 — Rename decision, release audit & tag `v0.3.0`**
+- [ ] **Chunk 5.1 — Codebase consolidation & structure refactor**
+  - Review module boundaries across `core/`, `libs/`, `nist/`, `api/`, and `frontend/` to clean up
+    scattered helpers, tighten public exports (`__init__.py`), remove dead code, and make imports
+    and responsibilities consistent before locking in `v0.3.0` and MCP.
+  - *Done when*: Module layout is cohesive, no circular/boundary-violating imports exist, and the
+    full test suite + frontend build stay green.
+
+- [ ] **Chunk 5.2 — Rename decision, release audit & tag `v0.3.0`**
   - Finalize any repo / package / server rename **before** MCP ships (so user MCP configs stay
     stable).
   - Run full test suite + Windows `.exe` smoke test, update `README.md` & `CHANGELOG.md`, bump
     `__version__ = '0.3.0'`, tag `v0.3.0`, and attach the `.exe` release bundle on GitHub.
   - *Done when*: `v0.3.0` is live on GitHub with downloadable Windows launcher.
 
-- [ ] **Chunk 5.2 — Next-milestone check-in (Post-`v0.3.0`)**
+- [ ] **Chunk 5.3 — Next-milestone check-in (Post-`v0.3.0`)**
   - Choose next branch from the independent follow-ons:
     1. **MCP Server** (`libs_viewer/mcp/`, Tiers 0–2 + chunked doc resources)
     2. **NIST ASD** (`nist_asd.sqlite` + SQLite `ATTACH` + Boltzmann-weighted interferents + levels).
@@ -165,3 +179,9 @@ mapped to the 5 overarching phases.
        build path. Not exposed to MCP.
     3. **Baseline Benchmark** (synthetic + real sweep; old README roadmap Phase 4)
     4. **ICP-MS (Agilent 7000)** (loader + analysis + UI tab; old README roadmap Phase 6)
+    5. **Optional Performance Audit — Rust / C Hotspots (Next Release)**: review accumulated timings
+       from `scripts/profile_pipeline.py` (and `py-spy` / `--cprofile` on real `.tdms` workloads:
+       file parsing, baseline fits, peak-window integration, `thin_minmax`, binary API encoding,
+       `run_study` scatter) to see whether any Python-side bottlenecks would genuinely benefit from
+       a Rust (`PyO3`/`maturin`) or C extension vs. vectorization / existing NumPy & SciPy C loops,
+       while weighing Windows `.exe` / wheel packaging complexity.

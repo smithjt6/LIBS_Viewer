@@ -18,6 +18,11 @@ ICP-MS (Agilent 7000) comes after. The architecture plan and commit-sized work c
   An older base conda Python (e.g. numpy 1.x, no pybaselines) will not work.
 - Tests: `python -m pytest` from the repo root (no network; NIST tests build from `tests/fixtures/nist`).
 - CLI: `libs-viewer analyze | paths | nist status | nist build` (`Scripts\libs-viewer.exe` in the env).
+- Profiling: `python scripts/profile_pipeline.py <data folder>` times load, session store and
+  (with `--study --manifest`) `run_study`; `--cprofile` lists the slowest functions. For flame
+  graphs use py-spy (a `dev` extra): `py-spy record -o profile.svg -- python scripts/profile_pipeline.py <folder> --repeat 5`.
+  Profile before optimising, keep timings out of the pytest suite (too noisy), and keep profiling
+  scripts in `scripts/`, not in the installed package.
 - `data/` (real `.tdms` files) is gitignored and may be empty; tests use synthetic files from
   [tests/conftest.py](tests/conftest.py).
 
@@ -41,6 +46,8 @@ ICP-MS (Agilent 7000) comes after. The architecture plan and commit-sized work c
   The user writes the UI pages; guide rather than rewrite them unless asked.
 - [docs/plan/](docs/plan/): `PLAN_API_TS_ASD.md` (API, TypeScript UI, NIST ASD, MCP, versioning)
   and `WORK_CHUNKS.md` (ordered, commit-sized checklist).
+- [scripts/profile_pipeline.py](scripts/profile_pipeline.py): dev profiling script timing real
+  `.tdms` loading, inspection, baselines, `SessionStore`, and studies (not part of the package).
 - A legacy `nist_handbook.sqlite` / `nist_cache/` may still sit in the repo root (gitignored).
 
 ## Data model
@@ -65,8 +72,18 @@ ICP-MS (Agilent 7000) comes after. The architecture plan and commit-sized work c
 - Nothing in `core`, `nist` or the analysis modules imports matplotlib, Streamlit, FastAPI or MCP.
   Pydantic is allowed there. FastAPI and MCP code go in their own subpackages (`libs_viewer/api/`,
   `libs_viewer/mcp/`) behind optional extras.
+- Profiling and tracing are wanted: slow paths (loading, baselines, study runs, the session
+  store) should be measurable. For tracing, use the stdlib `logging` module (a module-level
+  `logging.getLogger(__name__)`, no `print`) at stage boundaries such as load, study start/end
+  and store evictions, so the API and MCP server can trace a request through the core. Use
+  `tracemalloc` when checking memory against the session store's `max_bytes`. Never log raw
+  spectra or full file contents, and don't add tracing dependencies to `core` or the
+  analysis modules without asking.
 - Tier 3 (user-only) actions, such as building the NIST DB, must never be exposed as LLM/MCP tools.
 - Study-level loading must be explicit (manifest CSV or file-name pattern), raising if neither is
   given. Don't add filename guessing.
 - Keep the NIST parsers' behaviour pinned by `tests/test_nist.py`; validate parser changes across
   all 99 elements (Ek − Ei = 1/λ_vac for persistent lines), not just Ce/Gd.
+- Keep [scripts/profile_pipeline.py](scripts/profile_pipeline.py) up to date as new pipeline
+  stages, hot paths, or heavy operations are added (e.g., job runner, binary API encoding, NIST
+  ASD queries, ICP-MS loading) so future optimization decisions are backed by real timings.
