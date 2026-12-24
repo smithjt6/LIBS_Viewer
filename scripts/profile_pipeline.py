@@ -24,6 +24,7 @@ from libs_viewer.core.jobs import JobRunner
 from libs_viewer.core.session import SessionStore, estimate_nbytes
 from libs_viewer.libs import LoadLIBSData, detect_peaks, global_baseline
 from libs_viewer.libs.inspect import describe_file, select_spectra, thin_minmax
+from libs_viewer.nist import query as nist_query
 
 
 def timed(label: str, fn, *args, **kwargs):
@@ -57,6 +58,10 @@ def run_once(folder: Path, manifest: str | None, study: bool) -> None:
         timed("global_baseline (snip)", global_baseline, wl, mean_y, method="snip")
         timed("global_baseline (airpls)", global_baseline, wl, mean_y, method="airpls")
         timed("detect_peaks", detect_peaks, wl, mean_y)
+
+    if nist_query.database_info()["exists"]:
+        timed("nist.elements", nist_query.elements)
+        timed("nist.strong_lines (Ce)", nist_query.strong_lines, "Ce")
 
     if study:
         if manifest is None:

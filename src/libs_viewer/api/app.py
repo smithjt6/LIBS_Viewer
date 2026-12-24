@@ -1,0 +1,124 @@
+'''FastAPI application factory for the local LIBS Viewer backend (Chunk 2.3).'''
+
+from __future__ import annotations
+
+import sqlite3
+import threading
+from collections.abc import Iterable
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, FastAPI, Request, status
+from pandas import errors as pd_errors
+from fastapi.responses import JSONResponse
+
+from .. import __version__
+from ..core.jobs import JobExpired, JobRunner
+from ..core.session import SessionStore
+from ..core.session import store as default_store
+from ..nist.query import NISTDatabaseMissing
+from .routes import core as core_routes
+from .routes import nist as nist_routes
+from .security import StrictHostMiddleware, generate_session_token, loopback_hosts, require_session_token
+
+
+def create_app(
+    *,
+    session_token: str | None = None,
+    port: int | None = None,
+    allowed_hosts: Iterable[str] | None = None,
+    store: SessionStore | None = None,
+    runner: JobRunner | None = None,
+    db_path: str | Path | None = None,
+    cache_dir: str | Path | None = None,
+    expose_docs: bool = False,
+) -> FastAPI:
+    '''
+    Build a locked-down local FastAPI application.
+
+    Security defaults (see docs/plan/PLAN_API_TS_ASD.md §1):
+      * Every `/api/*` route requires `X-Session-Token` (generated if omitted).
+      * Every request must carry an explicitly allowed `Host` header (`127.0.0.1:<port>`
+        and `localhost:<port>`, or `allowed_hosts` for tests).
+      * No CORS middleware is installed.
+      * Interactive OpenAPI docs routes (`/docs`, `/redoc`, `/openapi.json`) are disabled
+        by default; `app.openapi()` still generates the full schema in Python.
+    '''
+    token = session_token if session_token is not None else generate_session_token()
+    if not token:
+        raise ValueError('session_token must be non-empty')
+
+    if allowed_hosts is not None:
+        hosts = frozenset(allowed_hosts)
+    elif port is not None:
+        hosts = loopback_hosts(port)
+    else:
+        hosts = loopback_hosts(8000)
+
+    owns_runner = runner is None
+    active_runner = JobRunner() if runner is None else runner
+    active_store = default_store if store is None else store
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        try:
+            yield
+        finally:
+            if owns_runner:
+                active_runner.shutdown(wait=True, cancel_pending=True)
+
+    app = FastAPI(
+        title='LIBS Viewer Local API',
+        version=__version__,
+        lifespan=lifespan,
+        docs_url='/docs' if expose_docs else None,
+        redoc_url='/redoc' if expose_docs else None,
+        openapi_url='/openapi.json' if expose_docs else None,
+    )
+
+    app.state.session_token = token
+    app.state.allowed_hosts = hosts
+    app.state.store = active_store
+    app.state.runner = active_runner
+    app.state.db_path = Path(db_path) if db_path is not None else None
+    app.state.cache_dir = Path(cache_dir) if cache_dir is not None else None
+    app.state.nist_build_lock = threading.Lock()    # makes 'is a build running?' + submit atomic
+
+    # Strict Host guard (no CORS middleware is ever added).
+    app.add_middleware(StrictHostMiddleware, allowed_hosts=hosts)
+
+    # Domain-exception -> HTTP status mapping. Deliberately narrow: there are NO blanket
+    # KeyError / ValueError handlers, because those would turn programming errors (and pydantic
+    # ValidationErrors, which are ValueErrors) into 404 / 400 "client" errors. Routes raise
+    # HTTPException for the cases they expect; anything else is a real 500.
+    @app.exception_handler(NISTDatabaseMissing)
+    async def _handle_nist_missing(_request: Request, exc: NISTDatabaseMissing) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={'detail': str(exc)},
+        )
+
+    @app.exception_handler(JobExpired)
+    async def _handle_job_expired(_request: Request, exc: JobExpired) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_410_GONE,
+            content={'detail': f'Job expired from history: {exc}'},
+        )
+
+    # sqlite3 errors, and pandas' wrapper around them (read_sql_query raises its own
+    # DatabaseError), both mean "the database file is not usable".
+    async def _handle_unreadable_database(_request: Request, exc: Exception) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={'detail': f'Database unreadable ({type(exc).__name__}: {exc}); rebuild it.'},
+        )
+
+    for db_error in (sqlite3.DatabaseError, pd_errors.DatabaseError):
+        app.add_exception_handler(db_error, _handle_unreadable_database)
+
+    api = APIRouter(prefix='/api', dependencies=[Depends(require_session_token)])
+    api.include_router(core_routes.router)
+    api.include_router(nist_routes.router)
+    app.include_router(api)
+
+    return app

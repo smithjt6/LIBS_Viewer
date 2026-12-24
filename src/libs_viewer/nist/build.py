@@ -10,15 +10,18 @@ By default the database and the raw-page cache go in the libs_viewer data folder
 """
 
 import re
+import threading
 import time
 import html as html_lib
 import sqlite3
 import argparse
 import urllib.robotparser
+from collections.abc import Callable
 from pathlib import Path
 from typing import Optional, List, Dict
 import requests
 
+from ..core.jobs import JobCancelled
 from ..core.paths import nist_db_path, nist_cache_dir
 
 BASE_URL = "https://physics.nist.gov/PhysRefData/Handbook/Tables"
@@ -677,6 +680,8 @@ def build_database(
     force_refresh: bool = False,
     cache_dir: Optional[str | Path] = None,
     use_cache: bool = True,
+    progress: Optional[Callable[[int, int, str], None]] = None,
+    cancel_event: Optional[threading.Event] = None,
 ):
     """
     Builds (or tops up) the NIST database. USER-ONLY: uses the network and writes shared state.
@@ -687,73 +692,95 @@ def build_database(
         force_refresh: re-parse elements already in the database.
         cache_dir: folder for raw pages (default: the libs_viewer data folder).
         use_cache: False to neither read nor keep raw pages.
+        progress: optional progress(done, total, message) callback called before each element.
+        cancel_event: optional threading.Event checked before each element; raises JobCancelled.
     """
+    if cancel_event is not None and cancel_event.is_set():
+        raise JobCancelled("NIST build cancelled")
+
     db_path = Path(db_path) if db_path else nist_db_path()
     if use_cache and cache_dir is None:
         cache_dir = nist_cache_dir()
     print(f"Database: {db_path}")
     print(f"Page cache: {cache_dir if use_cache else '(off)'}")
     conn = init_db(db_path)
-    cur = conn.cursor()
-    fetcher = PoliteNISTFetcher(cache_dir=cache_dir if use_cache else None)
+    try:
+        cur = conn.cursor()
+        fetcher = PoliteNISTFetcher(cache_dir=cache_dir if use_cache else None)
 
-    target_elements = elements if elements else list(NIST_ELEMENTS.keys())
+        # None = every element; an explicit empty list builds nothing.
+        target_elements = list(NIST_ELEMENTS.keys()) if elements is None else list(elements)
+        total = len(target_elements)
 
-    for idx, sym in enumerate(target_elements, 1):
-        if sym not in NIST_ELEMENTS:
-            print(f"Skipping unknown element symbol: {sym}")
-            continue
+        for idx, sym in enumerate(target_elements, 1):
+            if cancel_event is not None and cancel_event.is_set():
+                raise JobCancelled("NIST build cancelled")
 
-        if not force_refresh:
-            cur.execute("SELECT 1 FROM crawl_log WHERE element = ?", (sym,))
-            if cur.fetchone():
-                print(f"[{idx}/{len(target_elements)}] {sym} already in DB (skipping)")
+            if sym not in NIST_ELEMENTS:
+                print(f"Skipping unknown element symbol: {sym}")
+                if progress is not None:
+                    progress(idx - 1, total, f"Skipping unknown element {sym}")
                 continue
 
-        el_name = NIST_ELEMENTS[sym]
-        print(f"[{idx}/{len(target_elements)}] Fetching {sym} ({el_name})...")
+            if not force_refresh:
+                cur.execute("SELECT 1 FROM crawl_log WHERE element = ?", (sym,))
+                if cur.fetchone():
+                    print(f"[{idx}/{total}] {sym} already in DB (skipping)")
+                    if progress is not None:
+                        progress(idx - 1, total, f"{sym} already in DB (skipping)")
+                    continue
 
-        # Clear any partial data for this element before inserting fresh rows
+            el_name = NIST_ELEMENTS[sym]
+            print(f"[{idx}/{total}] Fetching {sym} ({el_name})...")
+            if progress is not None:
+                progress(idx - 1, total, f"Building {sym} ({el_name})")
+
+            # Clear any partial data for this element before inserting fresh rows
+            for tbl in ("atomic_data", "strong_lines", "persistent_lines", "energy_levels", "bibliographic_refs"):
+                cur.execute(f"DELETE FROM {tbl} WHERE element = ?", (sym,))
+
+            # Table 1: Atomic Data (ASCII)
+            html_t1 = fetcher.get(f"{BASE_URL}/{el_name}table1_a.htm")
+            if html_t1:
+                insert_rows(cur, "atomic_data", parse_table1_atomic_data(sym, html_t1), replace=True)
+
+            # Table 2: Strong Lines (ASCII)
+            html_t2 = fetcher.get(f"{BASE_URL}/{el_name}table2_a.htm")
+            if html_t2:
+                insert_rows(cur, "strong_lines", parse_table2_strong_lines(sym, html_t2))
+
+            # Tables 3 & 4: Persistent Lines I & II (ASCII)
+            for stage, t_num in [("I", "3"), ("II", "4")]:
+                html_pl = fetcher.get(f"{BASE_URL}/{el_name}table{t_num}_a.htm")
+                if html_pl:
+                    insert_rows(cur, "persistent_lines", parse_table3_4_persistent(sym, stage, html_pl))
+
+            # Tables 5 & 6: Energy Levels I & II (ASCII)
+            for stage, t_num in [("I", "5"), ("II", "6")]:
+                html_el = fetcher.get(f"{BASE_URL}/{el_name}table{t_num}_a.htm")
+                if html_el:
+                    insert_rows(cur, "energy_levels", parse_table5_6_energy_levels(sym, stage, html_el))
+
+            # Table 7: Bibliographic References (HTML)
+            html_t7 = fetcher.get(f"{BASE_URL}/{el_name}table7.htm")
+            if html_t7:
+                insert_rows(cur, "bibliographic_refs", parse_table7_references(sym, html_t7), replace=True)
+
+            cur.execute("INSERT OR REPLACE INTO crawl_log (element) VALUES (?)", (sym,))
+            conn.commit()
+
+        if cancel_event is not None and cancel_event.is_set():
+            raise JobCancelled("NIST build cancelled")
+        if progress is not None:
+            progress(total, total, "Done")
+
+        # Print summary counts
+        print("\n--- Database Build Complete ---")
         for tbl in ("atomic_data", "strong_lines", "persistent_lines", "energy_levels", "bibliographic_refs"):
-            cur.execute(f"DELETE FROM {tbl} WHERE element = ?", (sym,))
-
-        # Table 1: Atomic Data (ASCII)
-        html_t1 = fetcher.get(f"{BASE_URL}/{el_name}table1_a.htm")
-        if html_t1:
-            insert_rows(cur, "atomic_data", parse_table1_atomic_data(sym, html_t1), replace=True)
-
-        # Table 2: Strong Lines (ASCII)
-        html_t2 = fetcher.get(f"{BASE_URL}/{el_name}table2_a.htm")
-        if html_t2:
-            insert_rows(cur, "strong_lines", parse_table2_strong_lines(sym, html_t2))
-
-        # Tables 3 & 4: Persistent Lines I & II (ASCII)
-        for stage, t_num in [("I", "3"), ("II", "4")]:
-            html_pl = fetcher.get(f"{BASE_URL}/{el_name}table{t_num}_a.htm")
-            if html_pl:
-                insert_rows(cur, "persistent_lines", parse_table3_4_persistent(sym, stage, html_pl))
-
-        # Tables 5 & 6: Energy Levels I & II (ASCII)
-        for stage, t_num in [("I", "5"), ("II", "6")]:
-            html_el = fetcher.get(f"{BASE_URL}/{el_name}table{t_num}_a.htm")
-            if html_el:
-                insert_rows(cur, "energy_levels", parse_table5_6_energy_levels(sym, stage, html_el))
-
-        # Table 7: Bibliographic References (HTML)
-        html_t7 = fetcher.get(f"{BASE_URL}/{el_name}table7.htm")
-        if html_t7:
-            insert_rows(cur, "bibliographic_refs", parse_table7_references(sym, html_t7), replace=True)
-
-        cur.execute("INSERT OR REPLACE INTO crawl_log (element) VALUES (?)", (sym,))
-        conn.commit()
-
-    # Print summary counts
-    print("\n--- Database Build Complete ---")
-    for tbl in ("atomic_data", "strong_lines", "persistent_lines", "energy_levels", "bibliographic_refs"):
-        count = cur.execute(f"SELECT COUNT(*) FROM {tbl}").fetchone()[0]
-        print(f"  {tbl:20s}: {count:,} rows")
-
-    conn.close()
+            count = cur.execute(f"SELECT COUNT(*) FROM {tbl}").fetchone()[0]
+            print(f"  {tbl:20s}: {count:,} rows")
+    finally:
+        conn.close()
 
 
 def add_arguments(parser: argparse.ArgumentParser):
@@ -772,7 +799,8 @@ def add_arguments(parser: argparse.ArgumentParser):
 
 
 def run(args: argparse.Namespace):
-    build_database(db_path=args.db, elements=args.elements, force_refresh=args.force,
+    # `--elements` with no symbols gives [] on the command line: treat like omitting it (all)
+    build_database(db_path=args.db, elements=args.elements or None, force_refresh=args.force,
                    cache_dir=args.cache_dir, use_cache=not args.no_cache)
 
 

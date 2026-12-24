@@ -50,15 +50,21 @@ def database_info(db_path: str | Path | None = None) -> dict:
     Returns:
         dict with 'path', 'exists', 'size_bytes', 'elements' (number crawled) and
         'rows' ({table: row count}); the last three are absent if the file doesn't exist.
+        If the file exists but is not a usable database (empty, corrupt, missing tables),
+        'error' describes why and 'elements' / 'rows' are absent.
     '''
     path = Path(db_path) if db_path else nist_db_path()
     info = {'path': str(path), 'exists': path.is_file()}
     if not info['exists']:
         return info
-    with closing(connect(path)) as con:
-        info['size_bytes'] = path.stat().st_size
-        info['elements'] = con.execute('SELECT COUNT(*) FROM crawl_log').fetchone()[0]
-        info['rows'] = {t: con.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0] for t in TABLES}
+    info['size_bytes'] = path.stat().st_size
+    try:
+        with closing(connect(path)) as con:
+            info['elements'] = con.execute('SELECT COUNT(*) FROM crawl_log').fetchone()[0]
+            info['rows'] = {t: con.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0] for t in TABLES}
+    except sqlite3.Error as exc:
+        info.pop('elements', None)
+        info['error'] = f'{type(exc).__name__}: {exc}'
     return info
 
 

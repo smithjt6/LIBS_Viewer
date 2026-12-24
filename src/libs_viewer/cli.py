@@ -64,6 +64,9 @@ def _cmd_nist_status(args):
     if not info['exists']:
         print('status   : not built (run `libs-viewer nist build`)')
         return 1
+    if 'error' in info:
+        print(f"status   : unreadable ({info['error']}); rebuild with `libs-viewer nist build`")
+        return 1
     print(f"size     : {info['size_bytes'] / 1e6:.1f} MB, {info['elements']} elements")
     for table, n in info['rows'].items():
         print(f'  {table:20s} {n:>8,} rows')

@@ -59,12 +59,14 @@ mapped to the 5 overarching phases.
   - *Done when*: unit tests pass for LRU eviction, explicit unload, `kind` tagging, tier filtering
     (0–2 vs 3), and mid-study cancellation.
 
-- [ ] **Chunk 2.3 — FastAPI skeleton, loopback security & `/api/nist` routes**
+- [x] **Chunk 2.3 — FastAPI skeleton, loopback security & `/api/nist` routes**
   - Create `libs_viewer/api/` (`[api]` extra in `pyproject.toml`).
   - Enforce required per-launch `X-Session-Token`, strict `Host` header check (`127.0.0.1:<port>` /
     `localhost:<port>`), and **no CORS**.
-  - Implement `/api/core/status`, `/api/core/jobs/{job_id}` (status + cancel), and `/api/nist/...`
-    (`status`, `elements`, `lines`, Tier-3 `build` background job).
+  - Implement `/api/core/status`, `/api/core/jobs/{job_id}` (status + cancel + NDJSON events), and
+    `/api/nist/...` (`status`, `elements`, `lines`, Tier-3 `build` background job with
+    `source: 'handbook' | 'asd'`, returning `501` for `asd` until the ASD builder lands in
+    Chunk 5.3).
   - **Memory boundary**: background job wrappers store heavy outputs in `SessionStore` inside the
     worker and return only lightweight handles/summaries (e.g. `{'study_id': sid}` or NIST build
     counts), keeping `JobRunner` history out of the RAM budget.
@@ -79,6 +81,13 @@ mapped to the 5 overarching phases.
   - Add script to dump OpenAPI JSON for `openapi-typescript`.
   - *Done when*: `TestClient` covers Load -> Inspect -> Baseline -> Study -> Cancel -> Export on
     synthetic `.tdms` files.
+
+- [ ] **Chunk 2.5 — Bind `core/tools.py` registry across NIST & LIBS**
+  - Register all Tier 0–2 tools (NIST read-only lookups, LIBS dataset/file inspection, baselines,
+    studies, exports) and Tier 3 user-only tools (`nist.build`) in `core/tools.py` with Pydantic
+    I/O schemas, so FastAPI and the future MCP server share one registered tool surface.
+  - *Done when*: Registry tests verify every tool's schema, Tier 0–2 vs Tier 3 isolation
+    (`mcp_tools()` never includes Tier 3), and end-to-end invocation against synthetic fixtures.
 
 ---
 
