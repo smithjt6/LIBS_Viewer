@@ -1,4 +1,4 @@
-'''Pydantic v2 request/response schemas for the local FastAPI API (Chunk 2.3).
+'''Pydantic v2 request/response schemas for the local FastAPI API (Chunks 2.3-2.4).
 
 Used both for runtime validation and to generate clean OpenAPI / TypeScript types.
 '''
@@ -7,9 +7,10 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ..core.jobs import JobState
+from ..libs import LIBSRecipe, SpectrumView
 
 
 # --------------------------------------------------------------------------- #
@@ -115,3 +116,180 @@ class NISTBuildRequest(BaseModel):
     elements: list[str] | None = None
     force_refresh: bool = False
     use_cache: bool = True
+
+
+# --------------------------------------------------------------------------- #
+# LIBS (/api/libs/...)
+# --------------------------------------------------------------------------- #
+Cell = str | int | float | bool | None      # one JSON-safe table cell (NaN / inf -> None)
+
+
+class TableResponse(BaseModel):
+    '''A DataFrame as JSON. `index` has one list per row, so a MultiIndex needs no special case.'''
+    index_names: list[str | None]
+    index: list[list[Cell]]
+    columns: list[Cell]                 # temperatures stay numbers
+    data: list[list[Cell]]              # one list per row
+
+
+class DatasetLoadRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    path: str = Field(min_length=1, description='A .tdms file, a folder, or a .csv/.xlsx/.xlsm manifest')
+    folder: str | None = Field(default=None, description='Manifests only: the folder its file paths '
+                                                         "are relative to (default: the manifest's)")
+    recursive: bool = Field(default=False, description='Folders only: include subfolders')
+    label: str | None = None
+
+
+class DatasetResponse(BaseModel):
+    dataset_id: str
+    label: str | None
+    source: str | None
+    files: list[str]                    # keys for .../files/{file_key}/...; URL-encode them
+    overview: TableResponse
+    warnings: list[str]
+    has_manifest: bool
+
+
+class SessionEntryInfo(BaseModel):
+    '''One stored dataset or study (`SessionStore` Entry.info() without the recency counter).'''
+    id: str
+    kind: str
+    label: str | None
+    source: str | None
+    nbytes: int
+    created: float
+
+
+class DatasetListResponse(BaseModel):
+    datasets: list[SessionEntryInfo]
+
+
+class StudyListResponse(BaseModel):
+    studies: list[SessionEntryInfo]
+
+
+class UnloadResponse(BaseModel):
+    id: str
+    unloaded: bool                      # False if it was not loaded (already unloaded or evicted)
+
+
+class ManifestRow(BaseModel):
+    '''One file of a draft manifest; labels are None until filled in.'''
+    model_config = ConfigDict(extra='forbid')
+
+    file: str
+    element: str | None = None
+    sample: str | None = None
+    temperature: int | float | None = None
+    use_columns: list[str] | None = None    # None = choose automatically
+
+
+class DraftManifestFillRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    pattern: str = Field(min_length=1, description="e.g. '{element}/{sample}/*{temperature}*'")
+    temperatures: list[float] | None = None
+
+
+class DraftManifestResponse(BaseModel):
+    rows: list[ManifestRow]             # one per loaded file, in load order
+    missing: dict[str, list[str]]       # core.manifest.missing_labels: {} = ready to run
+
+
+class BaselineParamInfo(BaseModel):
+    '''One parameter of a baseline method, with hints for the UI control.'''
+    model_config = ConfigDict(extra='allow')    # future hints from baseline_methods_info()
+
+    name: str
+    type: Literal['int', 'float']
+    default: int | float
+    min: int | float | None = None
+    max: int | float | None = None
+    step: int | float | None = None
+    scale: str | None = None
+    options: list[int | float] | None = None
+
+
+class BaselineMethodInfo(BaseModel):
+    name: str
+    description: str
+    defaults: dict[str, int | float]
+    params: list[BaselineParamInfo]
+
+
+class BaselineMethodsResponse(BaseModel):
+    methods: list[BaselineMethodInfo]
+
+
+class FileSummaryResponse(BaseModel):
+    '''`libs.describe_file` output.'''
+    key: str | None
+    path: str | None
+    summary: str
+    storage: str
+    n_locations: int
+    n_spectra: int
+    n_pixels: int
+    wavelength_range_nm: list[float]
+    shots_per_location: dict[str, float]
+    params: dict[str, Cell]
+    varying_params: list[str]
+    saturated_ranges_nm: list[list[float]]
+    n_saturated_spectra: int
+    max_peak_counts: float | None
+
+
+class BaselineFitRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    method: str = 'snip'
+    params: dict[str, int | float] = Field(default_factory=dict)
+    view: SpectrumView = 'mean'
+    max_shots: int | None = Field(default=None, ge=1, description='single_shot only')
+    thin_minmax: int | None = Field(default=None, ge=1, description='Buckets; the response keeps '
+                                                                    'min and max of each')
+
+
+class StudySubmitRequest(BaseModel):
+    '''
+    Start a study on a loaded dataset. File labels come from `manifest_rows` or `pattern`, or,
+    with neither, from the manifest the dataset was loaded with.
+    '''
+    model_config = ConfigDict(extra='forbid')
+
+    dataset_id: str
+    recipe: LIBSRecipe = Field(default_factory=LIBSRecipe)
+    manifest_rows: list[ManifestRow] | None = None
+    pattern: str | None = None
+    temperatures: list[float] | None = None
+    elements: list[str] | None = None
+    label: str | None = None
+
+    @model_validator(mode='after')
+    def _one_label_source(self) -> 'StudySubmitRequest':
+        if self.manifest_rows is not None and self.pattern is not None:
+            raise ValueError('give manifest_rows or pattern, not both')
+        return self
+
+
+class StudyTables(BaseModel):
+    plan: TableResponse
+    overview: TableResponse
+    areas: TableResponse
+    r_direct: TableResponse
+    r_rel: TableResponse
+    scatter: TableResponse              # no rows when the recipe has scatter=False
+
+
+class StudyResponse(BaseModel):
+    study_id: str
+    settings: dict[str, Any]
+    notes: list[str]
+    samples: list[str]
+    temperatures: dict[str, list[float]]        # {sample: sorted}; choices for .../spectrum
+    lines: dict[str, dict[str, float]]          # {sample: {label: nm}}
+    skipped_lines: dict[str, list[str]]
+    line_tables: dict[str, TableResponse]       # {element: table}
+    tables: StudyTables

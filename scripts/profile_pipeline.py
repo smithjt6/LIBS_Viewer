@@ -58,6 +58,10 @@ def run_once(folder: Path, manifest: str | None, study: bool) -> None:
         timed("global_baseline (snip)", global_baseline, wl, mean_y, method="snip")
         timed("global_baseline (airpls)", global_baseline, wl, mean_y, method="airpls")
         timed("detect_peaks", detect_peaks, wl, mean_y)
+        # TODO: once api/binary.py is implemented, time the wire encoding here:
+        #   encode_float32_frame of the mean and of all shots, thin_series of all shots, and
+        #   encode_float32_frame of (baseline, corrected). Import it inside this function in a
+        #   try/except ImportError, so the script still runs without the `api` extra.
 
     if nist_query.database_info()["exists"]:
         timed("nist.elements", nist_query.elements)

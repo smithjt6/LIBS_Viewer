@@ -1,4 +1,4 @@
-'''FastAPI application factory for the local LIBS Viewer backend (Chunk 2.3).'''
+'''FastAPI application factory for the local LIBS Viewer backend (Chunks 2.3-2.4).'''
 
 from __future__ import annotations
 
@@ -17,7 +17,9 @@ from ..core.jobs import JobExpired, JobRunner
 from ..core.session import SessionStore
 from ..core.session import store as default_store
 from ..nist.query import NISTDatabaseMissing
+from .cache import BaselineCache
 from .routes import core as core_routes
+from .routes import libs as libs_routes
 from .routes import nist as nist_routes
 from .security import StrictHostMiddleware, generate_session_token, loopback_hosts, require_session_token
 
@@ -83,6 +85,8 @@ def create_app(
     app.state.db_path = Path(db_path) if db_path is not None else None
     app.state.cache_dir = Path(cache_dir) if cache_dir is not None else None
     app.state.nist_build_lock = threading.Lock()    # makes 'is a build running?' + submit atomic
+    app.state.baseline_cache = BaselineCache()
+    app.state.load_lock = threading.Lock()          # warnings.catch_warnings is not thread-safe
 
     # Strict Host guard (no CORS middleware is ever added).
     app.add_middleware(StrictHostMiddleware, allowed_hosts=hosts)
@@ -119,6 +123,7 @@ def create_app(
     api = APIRouter(prefix='/api', dependencies=[Depends(require_session_token)])
     api.include_router(core_routes.router)
     api.include_router(nist_routes.router)
+    api.include_router(libs_routes.router)
     app.include_router(api)
 
     return app
