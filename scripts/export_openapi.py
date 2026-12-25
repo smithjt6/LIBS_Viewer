@@ -9,19 +9,21 @@ The output must be deterministic: CI (Chunk 3.1) regenerates it and fails on any
 """
 
 import argparse
+import json
 import sys
 from pathlib import Path
+
+from libs_viewer.api import create_app
 
 
 def openapi_json() -> str:
     """The schema as sorted, indented JSON ending in a newline."""
-    # TODO: create_app().openapi() -> json.dumps(..., indent=2, sort_keys=True) + "\n".
-    #   Nothing per-launch (session token, paths, port) may end up in it.
-    raise NotImplementedError("Chunk 2.4: openapi_json")
+    # Nothing per-launch (session token, paths, port) ends up in the schema.
+    return json.dumps(create_app().openapi(), indent=2, sort_keys=True) + "\n"
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    p = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     p.add_argument("out", type=Path, nargs="?", help="output file (default: stdout)")
     args = p.parse_args()
     data = openapi_json().encode("utf-8")

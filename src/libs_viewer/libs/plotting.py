@@ -76,7 +76,7 @@ def plot_spectrum(wavelengths, intensities, log_y: bool = True, n_labels: int = 
         raise ValueError('wavelengths and intensities cannot be empty')
 
     # A mapping gives reference labels; a sequence uses the wavelength as its label.
-    if hasattr(ref_lines, 'items'):
+    if ref_lines is not None and hasattr(ref_lines, 'items'):
         references = [(str(label), to_nm(value)) for label, value in ref_lines.items()]
     else:
         references = [(f'{to_nm(value):.2f} nm', to_nm(value)) for value in (ref_lines or [])]
@@ -110,7 +110,7 @@ def plot_spectrum(wavelengths, intensities, log_y: bool = True, n_labels: int = 
 
     decimals = 1 if span > 50 else 2
     for p in labelled:
-        ax.annotate(f'{wl[p]:.{decimals}f}', (wl[p], counts[p]), xytext=(0, 3), textcoords='offset points',
+        ax.annotate(f'{wl[p]:.{decimals}f}', (float(wl[p]), float(counts[p])), xytext=(0, 3), textcoords='offset points',
                     ha='center', va='bottom', rotation=90, fontsize=8, color=LABEL_COLOR,
                     bbox=dict(facecolor='white', edgecolor='none', pad=0.5))
 
@@ -183,7 +183,7 @@ def plot_baseline(wavelengths, intensities, method: str = 'snip', baseline_param
     view = (wl >= lo) & (wl <= hi)
 
     fig = NotebookFigure(figsize=(14, 6), layout='constrained')
-    top, bottom = fig.subplots(2, 1, sharex=True, height_ratios=[2, 1])
+    top, bottom = fig.subplots(2, 1, sharex=True, gridspec_kw={'height_ratios': [2, 1]})
     top.plot(wl[view], y[view], color=LINE_COLOR, lw=0.6, label='spectrum')
     top.plot(wl[view], base[view], color=BASELINE_COLOR, lw=1.4, label=f'{method} baseline ({", ".join(f"{k}={v:g}" for k, v in params.items())})')
     if log_y:
@@ -214,7 +214,7 @@ def plot_study(result, log_y: bool = True) -> Figure:
     total_row = result.settings.get('total_row', TOTAL)
     samples = result.samples
     fig = NotebookFigure(figsize=(4 * len(samples), 4), layout='constrained')
-    axes = np.atleast_1d(fig.subplots(1, len(samples), sharey=True))
+    axes = fig.subplots(1, len(samples), sharey=True, squeeze=False)[0]
     for ax, sample in zip(axes, samples):
         rel = result.r_rel.loc[sample]
         temps = [t for t in rel.columns if rel[t].notna().any()]

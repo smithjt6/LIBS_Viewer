@@ -260,6 +260,8 @@ def _split_columns(v):
         return None
     if isinstance(v, str):
         return [c.strip() for c in v.split(';') if c.strip()]
+    if isinstance(v, (int, float)):
+        raise ValueError(f"use_columns must hold stored-spectrum names separated by ';', got {v!r}")
     return list(v)
 
 

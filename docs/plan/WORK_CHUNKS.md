@@ -73,7 +73,7 @@ mapped to the 5 overarching phases.
   - *Done when*: FastAPI `TestClient` suite verifies auth/host rejection and NIST routes against
     offline fixtures.
 
-- [ ] **Chunk 2.4 — `/api/libs/...` routes, binary Float32 arrays & OpenAPI export**
+- [x] **Chunk 2.4 — `/api/libs/...` routes, binary Float32 arrays & OpenAPI export**
   - Implement dataset load/unload (`/api/libs/datasets`), draft-manifest pattern fill,
     `/api/libs/baselines`, binary `Float32` spectrum & cached plain-`def` baseline endpoints,
     background `run_study` with streamed progress (`fetch` + `X-Session-Token`; worker stores

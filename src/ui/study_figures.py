@@ -62,7 +62,8 @@ def ratio_figure(result, log_y: bool = True) -> go.Figure:
             line={"color": TOTAL_COLOR, "dash": "dash"}, marker={"symbol": "square"},
             hovertemplate="R_total<br>%{x:g} °C: %{y:.3f}<extra></extra>"),
             row=1, col=col)
-        fig.add_hline(y=1, line={"color": TOTAL_COLOR, "width": 0.5}, row=1, col=col)
+        fig.add_hline(y=1, line={"color": TOTAL_COLOR, "width": 0.5},
+                      row=1, col=col)  # pyright: ignore[reportArgumentType]  # plotly mistypes these as str
         fig.update_xaxes(title_text="Temperature (°C)", tickvals=temps, row=1, col=col)
     fig.update_yaxes(title_text=f"ratio to {result.settings['ref']:g} °C", col=1)
     fig.update_yaxes(type="log" if log_y else "linear")

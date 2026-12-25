@@ -58,10 +58,17 @@ def run_once(folder: Path, manifest: str | None, study: bool) -> None:
         timed("global_baseline (snip)", global_baseline, wl, mean_y, method="snip")
         timed("global_baseline (airpls)", global_baseline, wl, mean_y, method="airpls")
         timed("detect_peaks", detect_peaks, wl, mean_y)
-        # TODO: once api/binary.py is implemented, time the wire encoding here:
-        #   encode_float32_frame of the mean and of all shots, thin_series of all shots, and
-        #   encode_float32_frame of (baseline, corrected). Import it inside this function in a
-        #   try/except ImportError, so the script still runs without the `api` extra.
+        try:
+            from libs_viewer.api.binary import encode_float32_frame, thin_series
+        except ImportError:
+            print("  (binary frames skipped: needs the `api` extra)")
+        else:
+            corrected, baseline = global_baseline(wl, mean_y)
+            timed("encode frame (mean)", encode_float32_frame, wl, {"Mean": mean_y})
+            timed("encode frame (all shots)", encode_float32_frame, wl, shots)
+            timed("encode frame (baseline)", encode_float32_frame, wl,
+                  {"baseline:Mean": baseline, "corrected:Mean": corrected})
+            timed("thin_series (all shots)", thin_series, wl, shots, 2000)
 
     if nist_query.database_info()["exists"]:
         timed("nist.elements", nist_query.elements)
@@ -89,7 +96,7 @@ def run_once(folder: Path, manifest: str | None, study: bool) -> None:
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    p = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     p.add_argument("folder", type=Path, help="folder of .tdms files")
     p.add_argument("--manifest", help="manifest .csv/.xlsx for --study")
     p.add_argument("--study", action="store_true", help="also time run_study (needs --manifest)")

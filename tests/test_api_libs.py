@@ -539,6 +539,7 @@ class TestBaseline:
         url = file_url(dataset, 'baseline')
         assert client.post(url, json={'method': 'nope'}).status_code == 400
         assert client.post(url, json={'params': {'nope': 1}}).status_code == 400
+        assert client.post(url, json={'method': 'airpls', 'params': {'lam': 0}}).status_code == 400
         assert client.post(url, json={'view': 'nope'}).status_code == 422
         assert client.post(url, json={'typo': 1}).status_code == 422
         assert client.post(file_url('absent', 'baseline'), json={}).status_code == 404

@@ -572,30 +572,30 @@ class LoadLIBSData(Mapping[str, LIBSFile]):
         self.path = None if path is None else Path(path)
         self.recursive = recursive
         self.manifest = manifest
-        self.root: Path | None = None     # the folder the keys are relative to (set on loading)
+        self.root: Path                   # the folder the keys are relative to (set on loading)
         self.labels: pd.DataFrame | None = None
         self.data: dict[str, LIBSFile] = {}
         if manifest is not None:
-            self._load_manifest()
+            self._load_manifest(manifest)
         elif self.path is None:
             raise ValueError('give a .tdms file or folder as path=, or a manifest=')
         else:
-            self._load()
+            self._load(self.path)
 
-    def _load(self) -> None:
+    def _load(self, path: Path) -> None:
         '''Find the .tdms files under `path` and read each one into `self.data`.'''
-        if self.path.is_file():
-            if self.path.suffix.lower() != '.tdms':
-                hint = (f"; to load the files it lists, use LoadLIBSData(manifest={str(self.path)!r})"
-                        if self.path.suffix.lower() in MANIFEST_SUFFIXES else '')
-                raise ValueError(f'{self.path.name} is not a .tdms file{hint}')
-            files, root = [self.path], self.path.parent
-        elif self.path.is_dir():
-            pattern = self.path.rglob("*") if self.recursive else self.path.glob("*")
+        if path.is_file():
+            if path.suffix.lower() != '.tdms':
+                hint = (f"; to load the files it lists, use LoadLIBSData(manifest={str(path)!r})"
+                        if path.suffix.lower() in MANIFEST_SUFFIXES else '')
+                raise ValueError(f'{path.name} is not a .tdms file{hint}')
+            files, root = [path], path.parent
+        elif path.is_dir():
+            pattern = path.rglob("*") if self.recursive else path.glob("*")
             files = sorted(f for f in pattern if f.is_file() and f.suffix.lower() == ".tdms")
-            root = self.path
+            root = path
         else:
-            raise FileNotFoundError(f"No such file or folder: {self.path}")
+            raise FileNotFoundError(f"No such file or folder: {path}")
 
         self.root = root
         for f in files:
@@ -604,10 +604,10 @@ class LoadLIBSData(Mapping[str, LIBSFile]):
             except Exception as e:
                 _warn(f.name, f"Could not read {f}: {e}", UserWarning, stacklevel=3)
 
-    def _load_manifest(self) -> None:
+    def _load_manifest(self, manifest) -> None:
         '''Read exactly the files the manifest lists; any that can't be read is an error.'''
-        table = read_manifest(self.manifest, self.path)
-        root = self.path if self.path is not None else Path(self.manifest).parent
+        table = read_manifest(manifest, self.path)
+        root = self.path if self.path is not None else Path(manifest).parent
         self.root = root
         failed = []
         for key in table['file']:

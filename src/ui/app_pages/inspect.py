@@ -5,6 +5,8 @@ The Inspect page: pick one loaded file and look at its spectra, settings and sat
 Reads st.session_state["source"] (set on the Load page).
 '''
 
+from typing import Any
+
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -183,7 +185,7 @@ def spectrum_figure(f, view: str, method: str, params: dict,
         y_hi = float(10 ** top_range[1]) if log_scale else float(top_range[1])
         total_lines = sum(len(t) for t in marked.values())
         show_text = total_lines <= 20
-        trace_kwargs = {"row": 1, "col": 1} if show_baseline else {}
+        trace_kwargs: dict[str, Any] = {"row": 1, "col": 1} if show_baseline else {}
         for k, (element, table) in enumerate(marked.items()):
             if table.empty:
                 continue
@@ -266,6 +268,8 @@ if st.session_state.get("inspect_file") not in files:  # nothing picked yet, or 
 choice = st.selectbox(f"File ({len(files)} loaded)", files, key="inspect_file",
                       persist_state="session")
 
+if choice is None:                                     # only possible with no files to pick
+    st.stop()
 f = source[choice]                                     # the LIBSFile
 st.caption(f"{f.describe()} · {f.path}")
 
@@ -380,7 +384,8 @@ def _spectrum_explorer(f, choice: str, file_key: str) -> None:
 
     params: dict[str, int | float] = {}
     for p in baseline_info["params"]:
-        name, default = p["name"], p["default"]
+        name: str = p["name"]
+        default: int | float = p["default"]
         param_key = f"inspect_baseline_{method}_{name}"
         if "options" in p:
             value = st.select_slider(
