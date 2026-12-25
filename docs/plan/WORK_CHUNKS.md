@@ -105,7 +105,7 @@ mapped to the 5 overarching phases.
   - *Done when*: Dev proxy loads a `.tdms` file, folder, or manifest cleanly, and frontend CI is
     green.
 
-- [ ] **Chunk 3.2 — TypeScript Inspect page (`Plotly.js scattergl`)**
+- [x] **Chunk 3.2 — TypeScript Inspect page (`Plotly.js scattergl`)**
   - File switcher, `Mean` / `Locations` / `Single shot` views, debounced baseline controls driven
     by `/api/libs/baselines`, saturation shading, instant client-side zoom/pan/log toggle,
     client-side NIST overlay filtering (zoom-independent `Recipe`), collapsible raw table, and

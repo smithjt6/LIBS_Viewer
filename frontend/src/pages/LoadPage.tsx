@@ -29,9 +29,15 @@ interface LoadPageProps {
   activeDataset: DatasetResponse | null;
   onDatasetLoaded: (dataset: DatasetResponse | null) => void;
   onSessionChanged: () => void;
+  onOpenInspect?: () => void;
 }
 
-export function LoadPage({ activeDataset, onDatasetLoaded, onSessionChanged }: LoadPageProps) {
+export function LoadPage({
+  activeDataset,
+  onDatasetLoaded,
+  onSessionChanged,
+  onOpenInspect,
+}: LoadPageProps) {
   // Controlled form inputs: React state is the single source of truth for what's in each box.
   const [path, setPath] = useState('');
   const [folder, setFolder] = useState('');
@@ -182,13 +188,20 @@ export function LoadPage({ activeDataset, onDatasetLoaded, onSessionChanged }: L
                 <code>{activeDataset.dataset_id.slice(0, 8)}</code>)
               </p>
             </div>
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => void handleUnload(activeDataset.dataset_id)}
-            >
-              Unload
-            </button>
+            <div className="button-group">
+              {onOpenInspect && (
+                <button type="button" className="btn-primary" onClick={onOpenInspect}>
+                  Inspect spectra →
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => void handleUnload(activeDataset.dataset_id)}
+              >
+                Unload
+              </button>
+            </div>
           </div>
 
           {activeDataset.warnings.length > 0 && (

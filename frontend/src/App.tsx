@@ -10,14 +10,31 @@ import {
   getCoreStatus,
   type CoreStatusResponse,
   type DatasetResponse,
+  type LIBSRecipe,
+  type ManifestRow,
 } from './api/client';
+import { InspectPage } from './pages/InspectPage';
 import { LoadPage } from './pages/LoadPage';
 
 type Tab = 'load' | 'inspect' | 'study' | 'nist' | 'settings';
 
+const DEFAULT_RECIPE: LIBSRecipe = {
+  schema_version: 1,
+  instrument: 'libs',
+  baseline: 'snip',
+  baseline_params: { max_half_window: 40 },
+  lines: null,
+  ref: 300,
+  n_lines: 4,
+  min_prominence: 0.25,
+  interferents: null,
+  total_row: 'Total (excl. sat.)',
+  scatter: true,
+};
+
 const TABS: { id: Tab; label: string; chunkHint?: string }[] = [
   { id: 'load', label: 'Load' },
-  { id: 'inspect', label: 'Inspect', chunkHint: 'Chunk 3.2 — Plotly.js scattergl spectra, baselines & NIST overlays' },
+  { id: 'inspect', label: 'Inspect' },
   { id: 'study', label: 'Study', chunkHint: 'Chunk 3.3 — LIBSRecipe runner, live progress & ratio tables' },
   { id: 'nist', label: 'NIST Tables', chunkHint: 'Chunk 3.3 — Local NIST Handbook / ASD line browser' },
   { id: 'settings', label: 'Settings', chunkHint: 'Chunk 3.3 — Data paths, NIST DB status & Tier-3 builder' },
@@ -26,8 +43,25 @@ const TABS: { id: Tab; label: string; chunkHint?: string }[] = [
 export function App() {
   const [activeTab, setActiveTab] = useState<Tab>('load');
   const [activeDataset, setActiveDataset] = useState<DatasetResponse | null>(null);
+  const [recipe, setRecipe] = useState<LIBSRecipe>(DEFAULT_RECIPE);
+  const [draftRows, setDraftRows] = useState<ManifestRow[]>([]);
   const [status, setStatus] = useState<CoreStatusResponse | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
+
+  const handleDatasetLoaded = useCallback((dataset: DatasetResponse | null) => {
+    setActiveDataset(dataset);
+    setDraftRows(
+      dataset
+        ? dataset.files.map((file) => ({
+            file,
+            element: null,
+            sample: null,
+            temperature: null,
+            use_columns: null,
+          }))
+        : [],
+    );
+  }, []);
 
   const refreshStatus = useCallback(async () => {
     try {
@@ -96,8 +130,18 @@ export function App() {
         {activeTab === 'load' ? (
           <LoadPage
             activeDataset={activeDataset}
-            onDatasetLoaded={setActiveDataset}
+            onDatasetLoaded={handleDatasetLoaded}
             onSessionChanged={() => void refreshStatus()}
+            onOpenInspect={() => setActiveTab('inspect')}
+          />
+        ) : activeTab === 'inspect' ? (
+          <InspectPage
+            dataset={activeDataset}
+            recipe={recipe}
+            onRecipeChange={setRecipe}
+            draftRows={draftRows}
+            onDraftRowsChange={setDraftRows}
+            onNavigateToLoad={() => setActiveTab('load')}
           />
         ) : (
           <div className="page">

@@ -5,9 +5,10 @@
  * FastAPI's OpenAPI schema (`npm run gen:api`). Never hand-copy backend Pydantic models!
  */
 
+import { decodeFloat32Frame, type Float32Frame } from './binary';
 import type { components } from './schema';
 
-// Convenience aliases for generated OpenAPI schemas 
+// Convenience aliases for generated OpenAPI schemas
 export type CoreStatusResponse = components['schemas']['CoreStatusResponse'];
 export type DatasetLoadRequest = components['schemas']['DatasetLoadRequest'];
 export type DatasetResponse = components['schemas']['DatasetResponse'];
@@ -16,6 +17,18 @@ export type SessionEntryInfo = components['schemas']['SessionEntryInfo'];
 export type TableResponse = components['schemas']['TableResponse'];
 export type UnloadResponse = components['schemas']['UnloadResponse'];
 export type JobStatusResponse = components['schemas']['JobStatusResponse'];
+export type BaselineMethodInfo = components['schemas']['BaselineMethodInfo'];
+export type BaselineMethodsResponse = components['schemas']['BaselineMethodsResponse'];
+export type BaselineFitRequest = components['schemas']['BaselineFitRequest'];
+export type FileSummaryResponse = components['schemas']['FileSummaryResponse'];
+export type DraftManifestFillRequest = components['schemas']['DraftManifestFillRequest'];
+export type DraftManifestResponse = components['schemas']['DraftManifestResponse'];
+export type ManifestRow = components['schemas']['ManifestRow'];
+export type NISTElementsResponse = components['schemas']['NISTElementsResponse'];
+export type NISTLineRecord = components['schemas']['NISTLineRecord'];
+export type NISTLinesResponse = components['schemas']['NISTLinesResponse'];
+export type LIBSRecipe = components['schemas']['LIBSRecipe'];
+export type SpectrumView = 'mean' | 'locations' | 'single_shot';
 
 /**
  * Custom global injected by `pywebview` in production (Chunk 3.4).
@@ -71,6 +84,43 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     throw new ApiError(res.status, detail);
   }
   return (await res.json()) as T;
+}
+
+/**
+ * URL-encode a nested file key (like `Ce/1_wt%/Ce1_300C.tdms`) segment-by-segment so
+ * `%` becomes `%25` while `/` path separators remain intact for FastAPI's `{file_key:path}`.
+ */
+export function encodeFileKey(fileKey: string): string {
+  return fileKey.split('/').map(encodeURIComponent).join('/');
+}
+
+/**
+ * Like `apiFetch`, but reads a binary `application/octet-stream` Float32 frame and decodes
+ * it into `{ header, wl, series }` with zero-copy `Float32Array` views.
+ */
+export async function apiFetchFrame(path: string, init: RequestInit = {}): Promise<Float32Frame> {
+  const headers = new Headers(init.headers);
+  headers.set('X-Session-Token', getSessionToken());
+  if (init.body !== undefined && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  const res = await fetch(path, { ...init, headers });
+  if (!res.ok) {
+    let detail = `${res.status} ${res.statusText}`;
+    try {
+      const payload = (await res.json()) as { detail?: unknown };
+      if (typeof payload.detail === 'string') {
+        detail = payload.detail;
+      } else if (payload.detail !== undefined) {
+        detail = JSON.stringify(payload.detail);
+      }
+    } catch {
+      // Non-JSON error body — keep HTTP status text.
+    }
+    throw new ApiError(res.status, detail);
+  }
+  return decodeFloat32Frame(await res.arrayBuffer());
 }
 
 // ---------------------------------------------------------------------------
@@ -152,4 +202,91 @@ export async function streamJobEvents(
     throw new Error(`Job stream for ${jobId} closed without any events`);
   }
   return finalEvent;
+}
+
+// ---------------------------------------------------------------------------
+// Inspect & NIST endpoints (Chunk 3.2)
+// ---------------------------------------------------------------------------
+
+/** Every registered baseline method with its defaults and slider hints. */
+export function listBaselines(): Promise<BaselineMethodsResponse> {
+  return apiFetch<BaselineMethodsResponse>('/api/libs/baselines');
+}
+
+/** Elements present in the local NIST Handbook database. */
+export function listNistElements(): Promise<NISTElementsResponse> {
+  return apiFetch<NISTElementsResponse>('/api/nist/elements');
+}
+
+/**
+ * Fetch ALL strong lines for one element across the full DB (filtered client-side in Inspect
+ * so zooming and toggling ion stages never hit the server again).
+ */
+export function getNistLines(element: string): Promise<NISTLinesResponse> {
+  const params = new URLSearchParams({
+    element,
+    wl_min: '0',
+    wl_max: '1000000',
+  });
+  return apiFetch<NISTLinesResponse>(`/api/nist/lines?${params.toString()}`);
+}
+
+/** Suggest element / sample / temperature labels from file names using a pattern. */
+export function fillDraftManifest(
+  datasetId: string,
+  body: DraftManifestFillRequest,
+): Promise<DraftManifestResponse> {
+  return apiFetch<DraftManifestResponse>(
+    `/api/libs/datasets/${encodeURIComponent(datasetId)}/draft-manifest/fill`,
+    { method: 'POST', body: JSON.stringify(body) },
+  );
+}
+
+export interface SpectrumQueryOptions {
+  view?: SpectrumView;
+  maxShots?: number | null;
+  thinMinmax?: number | null;
+  signal?: AbortSignal;
+}
+
+/** Fetch layout, acquisition parameters, and saturation summary for one loaded file. */
+export async function getFileSummary(
+  datasetId: string,
+  fileKey: string,
+): Promise<FileSummaryResponse> {
+  return apiFetch<FileSummaryResponse>(
+    `/api/libs/datasets/${encodeURIComponent(datasetId)}/files/${encodeFileKey(fileKey)}/summary`,
+  );
+}
+
+/** Fetch per-shot spectra as a binary Float32 frame from `GET /api/libs/datasets/{id}/files/{key}/spectrum`. */
+export async function getFileSpectrum(
+  datasetId: string,
+  fileKey: string,
+  opts: SpectrumQueryOptions = {},
+): Promise<Float32Frame> {
+  const params = new URLSearchParams({ view: opts.view ?? 'mean' });
+  if (opts.maxShots !== undefined && opts.maxShots !== null) {
+    params.set('max_shots', String(opts.maxShots));
+  }
+  if (opts.thinMinmax !== undefined && opts.thinMinmax !== null) {
+    params.set('thin_minmax', String(opts.thinMinmax));
+  }
+  return apiFetchFrame(
+    `/api/libs/datasets/${encodeURIComponent(datasetId)}/files/${encodeFileKey(fileKey)}/spectrum?${params.toString()}`,
+    { signal: opts.signal },
+  );
+}
+
+/** Fit (or fetch from server LRU cache) continuum baselines as a binary Float32 frame. */
+export async function fitFileBaseline(
+  datasetId: string,
+  fileKey: string,
+  body: BaselineFitRequest,
+  signal?: AbortSignal,
+): Promise<Float32Frame> {
+  return apiFetchFrame(
+    `/api/libs/datasets/${encodeURIComponent(datasetId)}/files/${encodeFileKey(fileKey)}/baseline`,
+    { method: 'POST', body: JSON.stringify(body), signal },
+  );
 }

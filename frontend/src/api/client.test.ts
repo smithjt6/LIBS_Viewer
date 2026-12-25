@@ -2,6 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ApiError,
   apiFetch,
+  encodeFileKey,
+  fitFileBaseline,
+  getFileSpectrum,
+  getFileSummary,
   loadDataset,
   streamJobEvents,
   unloadDataset,
@@ -129,5 +133,77 @@ describe('API client', () => {
 
     await expect(streamJobEvents('missing', () => {})).rejects.toThrow(ApiError);
     await expect(streamJobEvents('empty', () => {})).rejects.toThrow(/without any events/);
+  });
+
+  it('encodes nested file keys and fetches summary, binary spectrum, and baseline frames', async () => {
+    expect(encodeFileKey('Ce/1_wt%/Ce1 350.tdms')).toBe('Ce/1_wt%25/Ce1%20350.tdms');
+
+    const header = JSON.stringify({
+      dtype: 'float32',
+      n_points: 2,
+      series_names: ['Mean'],
+      thinned: false,
+      saturated_ranges_nm: [],
+    });
+    const rawHdr = new TextEncoder().encode(header);
+    const pad = (4 - (rawHdr.byteLength % 4)) % 4;
+    const hdr = new Uint8Array(rawHdr.byteLength + pad);
+    hdr.set(rawHdr);
+    hdr.fill(0x20, rawHdr.byteLength);
+    const frameBuf = new ArrayBuffer(4 + hdr.byteLength + 2 * 2 * 4);
+    new DataView(frameBuf).setUint32(0, hdr.byteLength, true);
+    new Uint8Array(frameBuf, 4, hdr.byteLength).set(hdr);
+    new Float32Array(frameBuf, 4 + hdr.byteLength).set([400, 401, 10, 20]);
+
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            key: 'Ce/1_wt%/Ce1.tdms',
+            path: '/data/Ce1.tdms',
+            summary: '1 location x 10 shots',
+            storage: 'accumulated',
+            n_locations: 1,
+            n_spectra: 1,
+            n_pixels: 2,
+            wavelength_range_nm: [400, 401],
+            shots_per_location: { '1': 10 },
+            params: {},
+            varying_params: [],
+            saturated_ranges_nm: [],
+            n_saturated_spectra: 0,
+            max_peak_counts: 20,
+          }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(new Response(frameBuf.slice(0), { status: 200 }))
+      .mockResolvedValueOnce(new Response(frameBuf.slice(0), { status: 200 }));
+
+    const sum = await getFileSummary('ds1', 'Ce/1_wt%/Ce1.tdms');
+    expect(sum.n_pixels).toBe(2);
+    expect(fetchSpy.mock.calls[0][0]).toBe('/api/libs/datasets/ds1/files/Ce/1_wt%25/Ce1.tdms/summary');
+
+    const spec = await getFileSpectrum('ds1', 'Ce/1_wt%/Ce1.tdms', {
+      view: 'single_shot',
+      maxShots: 10,
+      thinMinmax: 2000,
+    });
+    expect(Array.from(spec.wl)).toEqual([400, 401]);
+    expect(fetchSpy.mock.calls[1][0]).toBe(
+      '/api/libs/datasets/ds1/files/Ce/1_wt%25/Ce1.tdms/spectrum?view=single_shot&max_shots=10&thin_minmax=2000',
+    );
+
+    const base = await fitFileBaseline('ds1', 'Ce/1_wt%/Ce1.tdms', {
+      method: 'snip',
+      params: { max_half_window: 40 },
+      view: 'mean',
+    });
+    expect(Array.from(base.series['Mean'])).toEqual([10, 20]);
+    expect(fetchSpy.mock.calls[2][0]).toBe(
+      '/api/libs/datasets/ds1/files/Ce/1_wt%25/Ce1.tdms/baseline',
+    );
+    expect(fetchSpy.mock.calls[2][1]?.method).toBe('POST');
   });
 });
