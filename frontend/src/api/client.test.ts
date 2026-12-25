@@ -2,13 +2,23 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ApiError,
   apiFetch,
+  cancelJob,
+  downloadStudyZip,
   encodeFileKey,
   fitFileBaseline,
+  getDataset,
   getFileSpectrum,
   getFileSummary,
+  getNistAtomicData,
+  getNistStatus,
+  getStudy,
+  getStudySpectrum,
   loadDataset,
+  startNistBuild,
   streamJobEvents,
+  submitStudy,
   unloadDataset,
+  unloadStudy,
   type JobStatusResponse,
 } from './client';
 
@@ -205,5 +215,155 @@ describe('API client', () => {
       '/api/libs/datasets/ds1/files/Ce/1_wt%25/Ce1.tdms/baseline',
     );
     expect(fetchSpy.mock.calls[2][1]?.method).toBe('POST');
+  });
+
+  it('calls Chunk 3.3 core & NIST endpoints (cancelJob, status, atomic-data, build)', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify(sampleJob({ state: 'cancelled' }))))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            handbook: { path: '/db/nist.sqlite', exists: true, size_bytes: 100, elements: 2, rows: {} },
+            asd: { path: '/db/asd.sqlite', exists: false },
+          }),
+        ),
+      )
+      .mockResolvedValueOnce(new Response(JSON.stringify({ records: [] })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ records: [] })))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ job_id: 'build-1', kind: 'nist.build', state: 'queued' }), {
+          status: 202,
+        }),
+      );
+
+    const cancelled = await cancelJob('j/1');
+    expect(cancelled.state).toBe('cancelled');
+    expect(fetchSpy.mock.calls[0][0]).toBe('/api/core/jobs/j%2F1');
+    expect(fetchSpy.mock.calls[0][1]?.method).toBe('DELETE');
+
+    const status = await getNistStatus();
+    expect(status.handbook.exists).toBe(true);
+    expect(fetchSpy.mock.calls[1][0]).toBe('/api/nist/status');
+
+    await getNistAtomicData();
+    expect(fetchSpy.mock.calls[2][0]).toBe('/api/nist/atomic-data');
+
+    await getNistAtomicData('Ce');
+    expect(fetchSpy.mock.calls[3][0]).toBe('/api/nist/atomic-data?element=Ce');
+
+    const build = await startNistBuild({
+      source: 'handbook',
+      elements: ['Ce'],
+      force_refresh: false,
+      use_cache: true,
+    });
+    expect(build.job_id).toBe('build-1');
+    expect(fetchSpy.mock.calls[4][0]).toBe('/api/nist/build');
+    expect(fetchSpy.mock.calls[4][1]?.method).toBe('POST');
+  });
+
+  it('calls Chunk 3.3 dataset & study endpoints (getDataset, submit/get/unload/spectrum/zip)', async () => {
+    const header = JSON.stringify({
+      dtype: 'float32',
+      n_points: 2,
+      series_names: ['0'],
+      thinned: false,
+      saturated_ranges_nm: [],
+    });
+    const rawHdr = new TextEncoder().encode(header);
+    const pad = (4 - (rawHdr.byteLength % 4)) % 4;
+    const hdr = new Uint8Array(rawHdr.byteLength + pad);
+    hdr.set(rawHdr);
+    hdr.fill(0x20, rawHdr.byteLength);
+    const frameBuf = new ArrayBuffer(4 + hdr.byteLength + 2 * 2 * 4);
+    new DataView(frameBuf).setUint32(0, hdr.byteLength, true);
+    new Uint8Array(frameBuf, 4, hdr.byteLength).set(hdr);
+    new Float32Array(frameBuf, 4 + hdr.byteLength).set([400, 401, 5, 10]);
+
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            dataset_id: 'ds/1',
+            label: 'Ce',
+            source: '/data/Ce',
+            files: ['a.tdms'],
+            overview: { index_names: [null], index: [['a.tdms']], columns: [], data: [[]] },
+            warnings: [],
+            has_manifest: false,
+          }),
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ job_id: 's-job', kind: 'libs.study', state: 'queued' }), {
+          status: 202,
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            study_id: 'st/1',
+            settings: {},
+            notes: [],
+            samples: ['Ce 1 wt%'],
+            temperatures: { 'Ce 1 wt%': [0, 300] },
+            lines: {},
+            skipped_lines: {},
+            tables: {
+              r_rel: { index_names: [], index: [], columns: [], data: [] },
+              r_direct: { index_names: [], index: [], columns: [], data: [] },
+              areas: { index_names: [], index: [], columns: [], data: [] },
+              scatter: { index_names: [], index: [], columns: [], data: [] },
+            },
+            line_tables: {},
+          }),
+        ),
+      )
+      .mockResolvedValueOnce(new Response(frameBuf, { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(new Uint8Array([80, 75, 3, 4]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/zip' },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ id: 'st/1', unloaded: true }), { status: 200 }),
+      );
+
+    const ds = await getDataset('ds/1');
+    expect(ds.dataset_id).toBe('ds/1');
+    expect(fetchSpy.mock.calls[0][0]).toBe('/api/libs/datasets/ds%2F1');
+
+    const submitted = await submitStudy({ dataset_id: 'ds/1' });
+    expect(submitted.job_id).toBe('s-job');
+    expect(fetchSpy.mock.calls[1][0]).toBe('/api/libs/studies');
+    expect(fetchSpy.mock.calls[1][1]?.method).toBe('POST');
+
+    const study = await getStudy('st/1');
+    expect(study.samples).toEqual(['Ce 1 wt%']);
+    expect(fetchSpy.mock.calls[2][0]).toBe('/api/libs/studies/st%2F1');
+
+    // Note temperature: 0 must NOT be dropped as falsy, and thinMinmax sends the integer count.
+    const spec = await getStudySpectrum('st/1', {
+      sample: 'Ce 1 wt%',
+      temperature: 0,
+      baseline: true,
+      thinMinmax: 2000,
+    });
+    expect(Array.from(spec.series['0'])).toEqual([5, 10]);
+    expect(fetchSpy.mock.calls[3][0]).toBe(
+      '/api/libs/studies/st%2F1/spectrum?sample=Ce+1+wt%25&temperature=0&baseline=true&thin_minmax=2000',
+    );
+
+    const zip = await downloadStudyZip('st/1');
+    expect(zip.size).toBe(4);
+    expect(fetchSpy.mock.calls[4][0]).toBe('/api/libs/studies/st%2F1/export.zip');
+
+    const unloaded = await unloadStudy('st/1');
+    expect(unloaded.unloaded).toBe(true);
+    expect(fetchSpy.mock.calls[5][0]).toBe('/api/libs/studies/st%2F1');
+    expect(fetchSpy.mock.calls[5][1]?.method).toBe('DELETE');
   });
 });

@@ -15,9 +15,15 @@ import json
 import secrets
 from collections.abc import Iterable
 
-from fastapi import HTTPException, Request, status
+from fastapi import HTTPException, Request, Security, status
+from fastapi.security import APIKeyHeader
 
 SESSION_TOKEN_HEADER = 'X-Session-Token'
+
+# Declares the header in the OpenAPI schema (the Authorize button in /docs). auto_error=False
+# leaves the check, and the 401, to require_session_token.
+_session_token_scheme = APIKeyHeader(
+    name=SESSION_TOKEN_HEADER, scheme_name='SessionToken', auto_error=False)
 
 
 def generate_session_token() -> str:
@@ -67,10 +73,12 @@ class StrictHostMiddleware:
         await self.app(scope, receive, send)
 
 
-def require_session_token(request: Request) -> None:
+def require_session_token(
+    request: Request,
+    provided: str | None = Security(_session_token_scheme),
+) -> None:
     '''FastAPI dependency enforcing the per-launch `X-Session-Token` header.'''
     expected: str = request.app.state.session_token
-    provided = request.headers.get(SESSION_TOKEN_HEADER)
     # Compare bytes: compare_digest(str, str) raises TypeError on non-ASCII input (a 500, not a 401).
     if not provided or not secrets.compare_digest(provided.encode('utf-8'),
                                                   expected.encode('utf-8')):

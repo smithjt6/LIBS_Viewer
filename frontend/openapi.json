@@ -1825,6 +1825,13 @@
         "title": "ValidationError",
         "type": "object"
       }
+    },
+    "securitySchemes": {
+      "SessionToken": {
+        "in": "header",
+        "name": "X-Session-Token",
+        "type": "apiKey"
+      }
     }
   },
   "info": {
@@ -1849,6 +1856,11 @@
             "description": "Successful Response"
           }
         },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
         "summary": "List Jobs",
         "tags": [
           "core"
@@ -1892,6 +1904,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
         "summary": "Cancel Job",
         "tags": [
           "core"
@@ -1933,6 +1950,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
         "summary": "Get Job",
         "tags": [
           "core"
@@ -1974,6 +1996,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
         "summary": "Stream Job Events",
         "tags": [
           "core"
@@ -1996,6 +2023,11 @@
             "description": "Successful Response"
           }
         },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
         "summary": "Core Status",
         "tags": [
           "core"
@@ -2066,6 +2098,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
         "summary": "List Tools",
         "tags": [
           "core"
@@ -2088,6 +2125,11 @@
             "description": "Successful Response"
           }
         },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
         "summary": "List Baselines",
         "tags": [
           "libs"
@@ -2110,6 +2152,11 @@
             "description": "Successful Response"
           }
         },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
         "summary": "List Datasets",
         "tags": [
           "libs"
@@ -2150,6 +2197,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
         "summary": "Load Dataset",
         "tags": [
           "libs"
@@ -2193,7 +2245,58 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
         "summary": "Unload Dataset",
+        "tags": [
+          "libs"
+        ]
+      },
+      "get": {
+        "description": "Return files and overview table for a LIBS dataset already in the session store.",
+        "operationId": "get_dataset_api_libs_datasets__dataset_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dataset_id",
+            "required": true,
+            "schema": {
+              "title": "Dataset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "summary": "Get Dataset",
         "tags": [
           "libs"
         ]
@@ -2246,6 +2349,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
         "summary": "Fill Draft Manifest",
         "tags": [
           "libs"
@@ -2309,6 +2417,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
         "summary": "Fit File Baseline",
         "tags": [
           "libs"
@@ -2415,6 +2528,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
         "summary": "File Spectrum",
         "tags": [
           "libs"
@@ -2467,6 +2585,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
         "summary": "File Summary",
         "tags": [
           "libs"
@@ -2489,6 +2612,11 @@
             "description": "Successful Response"
           }
         },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
         "summary": "List Studies",
         "tags": [
           "libs"
@@ -2529,6 +2657,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
         "summary": "Submit Study",
         "tags": [
           "libs"
@@ -2572,6 +2705,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
         "summary": "Unload Study",
         "tags": [
           "libs"
@@ -2613,6 +2751,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
         "summary": "Get Study",
         "tags": [
           "libs"
@@ -2657,6 +2800,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
         "summary": "Export Study",
         "tags": [
           "libs"
@@ -2757,6 +2905,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
         "summary": "Study Spectrum",
         "tags": [
           "libs"
@@ -2810,6 +2963,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
         "summary": "Nist Atomic Data",
         "tags": [
           "nist"
@@ -2852,6 +3010,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
         "summary": "Start Nist Build",
         "tags": [
           "nist"
@@ -2874,6 +3037,11 @@
             "description": "Successful Response"
           }
         },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
         "summary": "Nist Elements",
         "tags": [
           "nist"
@@ -2978,6 +3146,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
         "summary": "Nist Lines",
         "tags": [
           "nist"
@@ -3000,6 +3173,11 @@
             "description": "Successful Response"
           }
         },
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
         "summary": "Nist Status",
         "tags": [
           "nist"

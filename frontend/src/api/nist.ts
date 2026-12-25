@@ -32,35 +32,30 @@ export function getNistLines(element: string): Promise<NISTLinesResponse> {
   return apiFetch<NISTLinesResponse>(`/api/nist/lines?${params.toString()}`);
 }
 
-/**
- * Fetch local NIST Handbook & ASD database status and row counts (`GET /api/nist/status`).
- *
- * TODO (Chunk 3.3):
- *   Return `apiFetch<NISTStatusResponse>('/api/nist/status')`.
- */
+/** Fetch local NIST Handbook & ASD database status and row counts (`GET /api/nist/status`). */
 export async function getNistStatus(): Promise<NISTStatusResponse> {
-  throw new Error('TODO (Chunk 3.3): implement getNistStatus() in src/api/nist.ts');
+  return apiFetch<NISTStatusResponse>('/api/nist/status');
 }
 
 /**
  * Fetch Handbook Table 1 atomic data (atomic weights, ground states, ionization energies I & II)
  * from `GET /api/nist/atomic-data` (optionally filtered to one `?element=...`).
- *
- * TODO (Chunk 3.3):
- *   If `element` is given, append `?element=${encodeURIComponent(element)}`,
- *   then return `apiFetch<NISTAtomicDataResponse>(url)`.
  */
-export async function getNistAtomicData(_element?: string): Promise<NISTAtomicDataResponse> {
-  throw new Error('TODO (Chunk 3.3): implement getNistAtomicData() in src/api/nist.ts');
+export async function getNistAtomicData(element?: string): Promise<NISTAtomicDataResponse> {
+  let url = '/api/nist/atomic-data';
+  if (element) {
+    url += `?element=${encodeURIComponent(element)}`;
+  }
+  return apiFetch<NISTAtomicDataResponse>(url);
 }
 
 /**
  * Tier 3 (user-only): start a background NIST DB build via `POST /api/nist/build`.
- * Follow the returned `job_id` with `streamJobEvents(...)`!
- *
- * TODO (Chunk 3.3):
- *   Return `apiFetch<JobSubmittedResponse>('/api/nist/build', { method: 'POST', body: JSON.stringify(body) })`.
+ * Follow the returned `job_id` with `streamJobEvents(...)`.
  */
-export async function startNistBuild(_body: NISTBuildRequest): Promise<JobSubmittedResponse> {
-  throw new Error('TODO (Chunk 3.3): implement startNistBuild() in src/api/nist.ts');
+export async function startNistBuild(body: NISTBuildRequest): Promise<JobSubmittedResponse> {
+  return apiFetch<JobSubmittedResponse>('/api/nist/build', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
 }

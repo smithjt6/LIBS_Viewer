@@ -6,6 +6,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   ApiError,
+  getDataset,
   listDatasets,
   loadDataset,
   unloadDataset,
@@ -46,6 +47,7 @@ export function LoadPage({
 
   // Async request state
   const [loading, setLoading] = useState(false);
+  const [openingId, setOpeningId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [datasets, setDatasets] = useState<SessionEntryInfo[]>([]);
 
@@ -91,6 +93,24 @@ export function LoadPage({
       setError(err instanceof ApiError || err instanceof Error ? err.message : String(err));
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleSelectDataset(datasetId: string, openInspect = false) {
+    setError(null);
+    if (activeDataset?.dataset_id === datasetId) {
+      if (openInspect) onOpenInspect?.();
+      return;
+    }
+    setOpeningId(datasetId);
+    try {
+      const res = await getDataset(datasetId);
+      onDatasetLoaded(res);
+      if (openInspect) onOpenInspect?.();
+    } catch (err) {
+      setError(err instanceof ApiError || err instanceof Error ? err.message : String(err));
+    } finally {
+      setOpeningId(null);
     }
   }
 
@@ -220,29 +240,61 @@ export function LoadPage({
       )}
 
       <section className="card">
-        <h2>Datasets in session ({datasets.length})</h2>
+        <div>
+          <h2>Datasets in session ({datasets.length})</h2>
+          {datasets.length > 0 && (
+            <p className="muted">
+              Click any dataset below to switch to it without reloading from disk.
+            </p>
+          )}
+        </div>
         {datasets.length === 0 ? (
           <p className="muted">No LIBS datasets loaded in the backend SessionStore yet.</p>
         ) : (
           <ul className="session-list">
-            {datasets.map((d) => (
-              <li key={d.id} className="session-item">
-                <div>
-                  <strong>{d.label || d.source || d.id.slice(0, 8)}</strong>
-                  <span className="muted">
-                    {' '}
-                    · {(d.nbytes / 1e6).toFixed(1)} MB · <code>{d.id.slice(0, 8)}</code>
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={() => void handleUnload(d.id)}
+            {datasets.map((d) => {
+              const isActive = activeDataset?.dataset_id === d.id;
+              const isOpening = openingId === d.id;
+              return (
+                <li
+                  key={d.id}
+                  className={`session-item ${isActive ? 'session-item-active' : ''}`}
                 >
-                  Unload
-                </button>
-              </li>
-            ))}
+                  <button
+                    type="button"
+                    className="session-item-main"
+                    disabled={isOpening}
+                    onClick={() => void handleSelectDataset(d.id, false)}
+                    title={d.source ?? d.id}
+                  >
+                    <strong>{d.label || d.source || d.id.slice(0, 8)}</strong>
+                    {isActive && <span className="status-badge status-ok">Active</span>}
+                    <span className="muted">
+                      · {(d.nbytes / 1e6).toFixed(1)} MB · <code>{d.id.slice(0, 8)}</code>
+                    </span>
+                  </button>
+                  <div className="button-group">
+                    {onOpenInspect && (
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        disabled={isOpening}
+                        onClick={() => void handleSelectDataset(d.id, true)}
+                      >
+                        {isOpening ? 'Opening...' : 'Inspect →'}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => void handleUnload(d.id)}
+                    >
+                      Unload
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

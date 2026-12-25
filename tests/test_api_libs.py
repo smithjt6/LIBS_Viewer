@@ -326,6 +326,20 @@ class TestDatasets:
     def test_load_single_file(self, client, root):
         assert load(client, root / KEY)['files'] == [Path(KEY).name]
 
+    def test_get_dataset_returns_loaded_overview_and_404_when_missing(self, client, root):
+        loaded = load(client, root, recursive=True, label='session pick')
+        r = client.get(f"/api/libs/datasets/{loaded['dataset_id']}")
+        assert r.status_code == 200, r.text
+        fetched = r.json()
+        assert fetched['dataset_id'] == loaded['dataset_id']
+        assert fetched['label'] == 'session pick'
+        assert fetched['source'] == str(root)
+        assert fetched['files'] == loaded['files']
+        assert fetched['overview'] == loaded['overview']
+        assert fetched['has_manifest'] is False
+
+        assert client.get('/api/libs/datasets/does-not-exist').status_code == 404
+
     def test_load_manifest(self, client, root, tmp_path):
         csv = tmp_path / 'manifest.csv'                     # not next to the data: needs folder=
         pd.DataFrame({'file': [KEY], 'element': 'Ce', 'sample': 's', 'temperature': 300}).to_csv(

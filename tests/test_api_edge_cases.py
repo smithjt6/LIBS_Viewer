@@ -64,6 +64,16 @@ class TestSecurityEdges:
                     checked += 1
         assert checked >= 8
 
+    def test_schema_declares_the_token_on_every_route(self, tmp_path):
+        """/docs needs the security scheme for its Authorize button to send the header."""
+        app, _ = _client(db_path=tmp_path / 'x.sqlite')
+        schema = app.openapi()
+        scheme = schema['components']['securitySchemes']['SessionToken']
+        assert (scheme['type'], scheme['in'], scheme['name']) == ('apiKey', 'header', SESSION_TOKEN_HEADER)
+        for path, methods in schema['paths'].items():
+            for method, operation in methods.items():
+                assert operation['security'] == [{'SessionToken': []}], f'{method.upper()} {path}'
+
     def test_non_api_routes_do_not_exist(self, tmp_path):
         app, client = _client(db_path=tmp_path / 'x.sqlite')
         with client:

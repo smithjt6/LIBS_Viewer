@@ -169,6 +169,25 @@ def list_datasets(request: Request) -> DatasetListResponse:
     return DatasetListResponse(datasets=datasets)
 
 
+@router.get('/datasets/{dataset_id}', response_model=DatasetResponse)
+def get_dataset(dataset_id: str, request: Request) -> DatasetResponse:
+    '''Return files and overview table for a LIBS dataset already in the session store.'''
+    data = _dataset(request, dataset_id)
+    entry = next(
+        (e for e in request.app.state.store.list_datasets() if e['id'] == dataset_id),
+        {},
+    )
+    return DatasetResponse(
+        dataset_id=dataset_id,
+        label=entry.get('label'),
+        source=entry.get('source'),
+        files=list(data),
+        overview=_table(data.overview()),
+        warnings=[],
+        has_manifest=data.manifest is not None,
+    )
+
+
 @router.delete('/datasets/{dataset_id}', response_model=UnloadResponse)
 def unload_dataset(dataset_id: str, request: Request) -> UnloadResponse:
     '''Free a LIBS dataset and its cached baselines. Idempotent (`unloaded=False` if absent).'''

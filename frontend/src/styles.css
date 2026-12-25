@@ -136,7 +136,7 @@ code {
 .main-content {
   flex: 1;
   padding: 1.5rem;
-  max-width: 1200px;
+  max-width: 1320px;
   width: 100%;
   margin: 0 auto;
 }
@@ -327,10 +327,36 @@ code {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.55rem 0.75rem;
+  padding: 0.45rem 0.75rem;
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 6px;
+}
+
+.session-item-active {
+  border-color: var(--accent);
+  background: rgba(77, 163, 255, 0.08);
+}
+
+.session-item-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  text-align: left;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  padding: 0.25rem 0.35rem;
+  border-radius: 4px;
+  cursor: pointer;
+  font: inherit;
+}
+
+.session-item-main:hover:not(:disabled) {
+  background: var(--surface-hover);
 }
 
 .button-group {
@@ -469,4 +495,265 @@ code {
   justify-content: center;
   border: 1px dashed var(--border);
   border-radius: 6px;
+}
+
+.plot-container-ratio {
+  min-height: 430px;
+}
+
+.alert-ok {
+  border: 1px solid rgba(61, 220, 132, 0.45);
+  background: rgba(61, 220, 132, 0.1);
+  color: #b7f5d0;
+}
+
+.progress-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.progress-track {
+  width: 100%;
+  height: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 150ms ease-out;
+}
+
+.db-card {
+  flex: 1 1 320px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.db-card h3 {
+  margin: 0;
+  font-size: 0.98rem;
+}
+
+.notes-box {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.65rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.table-scroll {
+  max-height: 480px;
+  overflow-y: auto;
+}
+
+/* Interactive 18-column Periodic Table */
+.ptable-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.ptable-preview {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  min-height: 76px;
+}
+
+.ptable-badge {
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  border: 1px solid var(--cat-border, var(--border));
+  background: var(--cat-bg, rgba(255, 255, 255, 0.04));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ptable-badge-z {
+  font-size: 0.7rem;
+  color: var(--muted);
+  line-height: 1;
+}
+
+.ptable-badge-sym {
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.ptable-preview-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.ptable-preview-title {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.ptable-preview-stats {
+  display: flex;
+  gap: 1.1rem;
+  flex-wrap: wrap;
+  font-size: 0.86rem;
+}
+
+.ptable-grid {
+  display: grid;
+  grid-template-columns: repeat(18, minmax(40px, 1fr));
+  grid-template-rows: repeat(7, auto) 10px repeat(2, auto);
+  gap: 4px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.ptable-series-marker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  color: var(--muted);
+  border: 1px dashed var(--border);
+  border-radius: 5px;
+}
+
+.ptable-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 2px;
+  min-height: 52px;
+  border-radius: 5px;
+  border: 1px solid var(--cat-border, var(--border));
+  background: var(--cat-bg, rgba(255, 255, 255, 0.04));
+  color: var(--text);
+  transition: transform 90ms ease, border-color 90ms ease, background-color 90ms ease;
+}
+
+.ptable-in-db {
+  cursor: pointer;
+}
+
+.ptable-in-db:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  background: var(--cat-hover, rgba(77, 163, 255, 0.18));
+}
+
+.ptable-missing {
+  opacity: 0.32;
+  cursor: default;
+}
+
+.ptable-selected {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  opacity: 1;
+}
+
+.ptable-z {
+  font-size: 0.65rem;
+  color: var(--muted);
+  line-height: 1;
+  align-self: flex-start;
+  padding-left: 3px;
+}
+
+.ptable-sym {
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.ptable-mass {
+  font-size: 0.62rem;
+  color: var(--muted);
+  line-height: 1;
+}
+
+/* Chemical category accents */
+.cat-alkali {
+  --cat-bg: rgba(255, 92, 124, 0.14);
+  --cat-border: rgba(255, 92, 124, 0.38);
+  --cat-hover: rgba(255, 92, 124, 0.28);
+}
+
+.cat-alkaline {
+  --cat-bg: rgba(255, 176, 0, 0.13);
+  --cat-border: rgba(255, 176, 0, 0.36);
+  --cat-hover: rgba(255, 176, 0, 0.26);
+}
+
+.cat-transition {
+  --cat-bg: rgba(77, 163, 255, 0.12);
+  --cat-border: rgba(77, 163, 255, 0.34);
+  --cat-hover: rgba(77, 163, 255, 0.25);
+}
+
+.cat-lanthanide {
+  --cat-bg: rgba(199, 125, 255, 0.14);
+  --cat-border: rgba(199, 125, 255, 0.4);
+  --cat-hover: rgba(199, 125, 255, 0.28);
+}
+
+.cat-actinide {
+  --cat-bg: rgba(255, 127, 80, 0.14);
+  --cat-border: rgba(255, 127, 80, 0.4);
+  --cat-hover: rgba(255, 127, 80, 0.28);
+}
+
+.cat-post-transition {
+  --cat-bg: rgba(46, 196, 182, 0.13);
+  --cat-border: rgba(46, 196, 182, 0.36);
+  --cat-hover: rgba(46, 196, 182, 0.26);
+}
+
+.cat-metalloid {
+  --cat-bg: rgba(61, 220, 132, 0.13);
+  --cat-border: rgba(61, 220, 132, 0.36);
+  --cat-hover: rgba(61, 220, 132, 0.26);
+}
+
+.cat-nonmetal {
+  --cat-bg: rgba(120, 210, 255, 0.13);
+  --cat-border: rgba(120, 210, 255, 0.36);
+  --cat-hover: rgba(120, 210, 255, 0.26);
+}
+
+.cat-halogen {
+  --cat-bg: rgba(244, 211, 94, 0.14);
+  --cat-border: rgba(244, 211, 94, 0.38);
+  --cat-hover: rgba(244, 211, 94, 0.26);
+}
+
+.cat-noble {
+  --cat-bg: rgba(147, 163, 184, 0.14);
+  --cat-border: rgba(147, 163, 184, 0.38);
+  --cat-hover: rgba(147, 163, 184, 0.26);
 }

@@ -112,11 +112,12 @@ mapped to the 5 overarching phases.
     draft manifest editor + CSV download.
   - *Done when*: Inspect reaches full feature parity with Streamlit at 60 fps.
 
-- [ ] **Chunk 3.3 — TypeScript Study, NIST & Settings pages**
+- [x] **Chunk 3.3 — TypeScript Study, NIST & Settings pages**
   - Study runner using `Recipe`, live progress bar + Cancel button, `Plotly.js` ratio / baseline /
     measured-line plots, all 5 tables (`R_rel`, `R_direct`, `Areas`, `Scatter`, `Lines used`),
     notes/skipped-line banners, and `.zip` export.
-  - Settings & NIST pages: DB paths/status, Tier-3 `nist build` progress, and NIST line table view.
+  - Settings & NIST pages: DB paths/status, Tier-3 `nist build` progress, and interactive
+    18-column Periodic Table + NIST atomic data & strong-line browser.
   - *Done when*: Every item in the Parity Checklist (`PLAN_API_TS_ASD.md` §7) passes.
 
 - [ ] **Chunk 3.4 — `pywebview` desktop launcher & bundled frontend assets**

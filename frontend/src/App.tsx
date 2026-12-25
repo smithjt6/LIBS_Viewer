@@ -12,9 +12,13 @@ import {
   type DatasetResponse,
   type LIBSRecipe,
   type ManifestRow,
+  type StudyResponse,
 } from './api/client';
 import { InspectPage } from './pages/InspectPage';
 import { LoadPage } from './pages/LoadPage';
+import { NistTablesPage } from './pages/NistTablesPage';
+import { SettingsPage } from './pages/SettingsPage';
+import { StudyPage } from './pages/StudyPage';
 
 type Tab = 'load' | 'inspect' | 'study' | 'nist' | 'settings';
 
@@ -32,17 +36,18 @@ const DEFAULT_RECIPE: LIBSRecipe = {
   scatter: true,
 };
 
-const TABS: { id: Tab; label: string; chunkHint?: string }[] = [
+const TABS: { id: Tab; label: string }[] = [
   { id: 'load', label: 'Load' },
   { id: 'inspect', label: 'Inspect' },
-  { id: 'study', label: 'Study', chunkHint: 'Chunk 3.3 — LIBSRecipe runner, live progress & ratio tables' },
-  { id: 'nist', label: 'NIST Tables', chunkHint: 'Chunk 3.3 — Local NIST Handbook / ASD line browser' },
-  { id: 'settings', label: 'Settings', chunkHint: 'Chunk 3.3 — Data paths, NIST DB status & Tier-3 builder' },
+  { id: 'study', label: 'Study' },
+  { id: 'nist', label: 'NIST Tables' },
+  { id: 'settings', label: 'Settings' },
 ];
 
 export function App() {
   const [activeTab, setActiveTab] = useState<Tab>('load');
   const [activeDataset, setActiveDataset] = useState<DatasetResponse | null>(null);
+  const [activeStudy, setActiveStudy] = useState<StudyResponse | null>(null);
   const [recipe, setRecipe] = useState<LIBSRecipe>(DEFAULT_RECIPE);
   const [draftRows, setDraftRows] = useState<ManifestRow[]>([]);
   const [status, setStatus] = useState<CoreStatusResponse | null>(null);
@@ -77,8 +82,6 @@ export function App() {
   useEffect(() => {
     void refreshStatus();
   }, [refreshStatus]);
-
-  const activeMeta = TABS.find((t) => t.id === activeTab);
 
   return (
     <div className="app-shell">
@@ -127,14 +130,15 @@ export function App() {
       </nav>
 
       <main className="main-content">
-        {activeTab === 'load' ? (
+        {activeTab === 'load' && (
           <LoadPage
             activeDataset={activeDataset}
             onDatasetLoaded={handleDatasetLoaded}
             onSessionChanged={() => void refreshStatus()}
             onOpenInspect={() => setActiveTab('inspect')}
           />
-        ) : activeTab === 'inspect' ? (
+        )}
+        {activeTab === 'inspect' && (
           <InspectPage
             dataset={activeDataset}
             recipe={recipe}
@@ -143,13 +147,24 @@ export function App() {
             onDraftRowsChange={setDraftRows}
             onNavigateToLoad={() => setActiveTab('load')}
           />
-        ) : (
-          <div className="page">
-            <div className="card">
-              <h1>{activeMeta?.label}</h1>
-              <p className="muted">{activeMeta?.chunkHint}</p>
-            </div>
-          </div>
+        )}
+        {activeTab === 'study' && (
+          <StudyPage
+            dataset={activeDataset}
+            recipe={recipe}
+            draftRows={draftRows}
+            activeStudy={activeStudy}
+            onStudyChange={setActiveStudy}
+            onSessionChanged={() => void refreshStatus()}
+            onNavigateToLoad={() => setActiveTab('load')}
+            onNavigateToInspect={() => setActiveTab('inspect')}
+          />
+        )}
+        {activeTab === 'nist' && (
+          <NistTablesPage onNavigateToSettings={() => setActiveTab('settings')} />
+        )}
+        {activeTab === 'settings' && (
+          <SettingsPage coreStatus={status} onRefreshStatus={() => void refreshStatus()} />
         )}
       </main>
     </div>

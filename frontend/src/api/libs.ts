@@ -7,6 +7,7 @@ import {
   apiFetch,
   apiFetchFrame,
   encodeFileKey,
+  apiFetchBlob,
   type JobSubmittedResponse,
   type UnloadResponse,
 } from './http';
@@ -50,6 +51,11 @@ export interface StudySpectrumOptions {
 /** List LIBS datasets currently loaded in the backend SessionStore. */
 export function listDatasets(): Promise<DatasetListResponse> {
   return apiFetch<DatasetListResponse>('/api/libs/datasets');
+}
+
+/** Fetch files and overview table for an already-loaded dataset (`GET /api/libs/datasets/{id}`). */
+export function getDataset(datasetId: string): Promise<DatasetResponse> {
+  return apiFetch<DatasetResponse>(`/api/libs/datasets/${encodeURIComponent(datasetId)}`);
 }
 
 /** Load a `.tdms` file, folder, or manifest via `POST /api/libs/datasets`. */
@@ -126,7 +132,7 @@ export async function fitFileBaseline(
 }
 
 // ---------------------------------------------------------------------------
-// Studies (Chunk 3.3 TODOs)
+// Studies (Chunk 3.3)
 // ---------------------------------------------------------------------------
 
 /** List finished LIBS studies currently stored in the SessionStore. */
@@ -134,59 +140,51 @@ export function listStudies(): Promise<StudyListResponse> {
   return apiFetch<StudyListResponse>('/api/libs/studies');
 }
 
-/**
- * Submit a background LIBS study via `POST /api/libs/studies` (returns `202` + `job_id`).
- *
- * TODO (Chunk 3.3):
- *   Return `apiFetch<JobSubmittedResponse>('/api/libs/studies', { method: 'POST', body: JSON.stringify(body) })`.
- */
-export async function submitStudy(_body: StudySubmitRequest): Promise<JobSubmittedResponse> {
-  throw new Error('TODO (Chunk 3.3): implement submitStudy() in src/api/libs.ts');
+/** Submit a background LIBS study via `POST /api/libs/studies` (returns `202` + `job_id`). */
+export async function submitStudy(body: StudySubmitRequest): Promise<JobSubmittedResponse> {
+  return apiFetch<JobSubmittedResponse>('/api/libs/studies', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
 }
 
-/**
- * Fetch settings, notes, selected lines, and all tables for a finished study (`GET /api/libs/studies/{id}`).
- *
- * TODO (Chunk 3.3):
- *   Return `apiFetch<StudyResponse>(\`/api/libs/studies/\${encodeURIComponent(studyId)}\`)`.
- */
-export async function getStudy(_studyId: string): Promise<StudyResponse> {
-  throw new Error('TODO (Chunk 3.3): implement getStudy() in src/api/libs.ts');
+/** Fetch settings, notes, selected lines, and all tables for a finished study. */
+export async function getStudy(studyId: string): Promise<StudyResponse> {
+  return apiFetch<StudyResponse>(`/api/libs/studies/${encodeURIComponent(studyId)}`);
 }
 
-/**
- * Unload a finished LIBS study from the SessionStore (`DELETE /api/libs/studies/{id}`).
- *
- * TODO (Chunk 3.3):
- *   Return `apiFetch<UnloadResponse>(\`/api/libs/studies/\${encodeURIComponent(studyId)}\`, { method: 'DELETE' })`.
- */
-export async function unloadStudy(_studyId: string): Promise<UnloadResponse> {
-  throw new Error('TODO (Chunk 3.3): implement unloadStudy() in src/api/libs.ts');
+/** Unload a finished LIBS study from the SessionStore (`DELETE /api/libs/studies/{id}`). */
+export async function unloadStudy(studyId: string): Promise<UnloadResponse> {
+  return apiFetch<UnloadResponse>(`/api/libs/studies/${encodeURIComponent(studyId)}`, {
+    method: 'DELETE',
+  });
 }
 
 /**
  * Fetch one sample's mean spectra (and optional baseline/corrected pairs) as a binary Float32 frame
  * from `GET /api/libs/studies/{studyId}/spectrum`.
- *
- * TODO (Chunk 3.3):
- *   1. Build `URLSearchParams({ sample: opts.sample })`; optionally set `temperature`,
- *      `baseline` (`'true'` when `opts.baseline` is true), and `thin_minmax`.
- *   2. Return `apiFetchFrame(\`/api/libs/studies/\${encodeURIComponent(studyId)}/spectrum?\${params}\`, { signal: opts.signal })`.
  */
 export async function getStudySpectrum(
-  _studyId: string,
-  _opts: StudySpectrumOptions,
+  studyId: string,
+  opts: StudySpectrumOptions,
 ): Promise<Float32Frame> {
-  throw new Error('TODO (Chunk 3.3): implement getStudySpectrum() in src/api/libs.ts');
+  const params = new URLSearchParams({ sample: opts.sample });
+  if (opts.temperature != null) {
+    params.set('temperature', String(opts.temperature));
+  }
+  if (opts.baseline) {
+    params.set('baseline', 'true');
+  }
+  if (opts.thinMinmax != null) {
+    params.set('thin_minmax', String(opts.thinMinmax));
+  }
+  return apiFetchFrame(
+    `/api/libs/studies/${encodeURIComponent(studyId)}/spectrum?${params.toString()}`,
+    { signal: opts.signal },
+  );
 }
 
-/**
- * Download the study's `.zip` archive (`GET /api/libs/studies/{studyId}/export.zip`) as a `Blob`.
- *
- * TODO (Chunk 3.3):
- *   Import `apiFetchBlob` from `./http` above, then return
- *   `apiFetchBlob(\`/api/libs/studies/\${encodeURIComponent(studyId)}/export.zip\`)`.
- */
-export async function downloadStudyZip(_studyId: string): Promise<Blob> {
-  throw new Error('TODO (Chunk 3.3): implement downloadStudyZip() in src/api/libs.ts');
+/** Download the study's `.zip` archive (`GET /api/libs/studies/{studyId}/export.zip`) as a `Blob`. */
+export async function downloadStudyZip(studyId: string): Promise<Blob> {
+  return apiFetchBlob(`/api/libs/studies/${encodeURIComponent(studyId)}/export.zip`);
 }

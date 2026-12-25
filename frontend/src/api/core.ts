@@ -13,13 +13,9 @@ export function getCoreStatus(): Promise<CoreStatusResponse> {
   return apiFetch<CoreStatusResponse>('/api/core/status');
 }
 
-/**
- * Request cooperative cancellation of a queued or running background job via
- * `DELETE /api/core/jobs/{jobId}`.
- *
- * TODO (Chunk 3.3):
- *   Call `apiFetch<JobStatusResponse>(\`/api/core/jobs/\${encodeURIComponent(jobId)}\`, { method: 'DELETE' })`.
- */
-export async function cancelJob(_jobId: string): Promise<JobStatusResponse> {
-  throw new Error('TODO (Chunk 3.3): implement cancelJob() in src/api/core.ts');
+/** Request cooperative cancellation of a queued or running job (`DELETE /api/core/jobs/{id}`). */
+export async function cancelJob(jobId: string): Promise<JobStatusResponse> {
+  return apiFetch<JobStatusResponse>(`/api/core/jobs/${encodeURIComponent(jobId)}`, {
+    method: 'DELETE',
+  });
 }
