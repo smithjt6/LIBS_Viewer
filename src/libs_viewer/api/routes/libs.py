@@ -9,7 +9,6 @@ library rejects (bad path, pattern, baseline method, incomplete manifest), 422 s
 
 from __future__ import annotations
 
-import math
 import warnings
 from collections.abc import Iterable, Mapping
 from pathlib import Path
@@ -21,6 +20,8 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 
 from ...core.jobs import JobRunner
 from ...core.manifest import draft_manifest, labelled_rows, missing_labels
+from ...core.tables import cell_value as _cell
+from ...core.tables import dataframe_to_table as _table
 from ...libs import (
     LIBSFile,
     LoadLIBSData,
@@ -55,7 +56,6 @@ from ..schemas import (
     StudyResponse,
     StudySubmitRequest,
     StudyTables,
-    TableResponse,
     UnloadResponse,
 )
 
@@ -102,38 +102,6 @@ def _study(request: Request, study_id: str) -> StudyResult:
     if not isinstance(result, StudyResult):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f'Study {study_id} is not a LIBS study')
     return result
-
-
-def _table(df: pd.DataFrame) -> TableResponse:
-    '''A DataFrame as JSON-safe cells: numpy scalars -> Python, NaN / inf -> None, lists -> '; ' text.'''
-    index_names = [None if n is None else str(n) for n in df.index.names]
-    if isinstance(df.index, pd.MultiIndex):
-        index = [[_cell(v) for v in row] for row in df.index]
-    else:
-        index = [[_cell(v)] for v in df.index]
-
-    columns = [_cell(c) for c in df.columns]
-    data = [[_cell(v) for v in row] for row in df.itertuples(index=False, name=None)]
-
-    return TableResponse(
-        index_names=index_names,
-        index=index,
-        columns=columns,
-        data=data,
-    )
-
-
-def _cell(value: Any) -> Any:
-    '''Convert one DataFrame cell value to a JSON-safe scalar.'''
-    if value is None:
-        return None
-    if isinstance(value, (list, tuple)):
-        return '; '.join(str(x) for x in value)
-    if isinstance(value, np.generic):
-        value = value.item()
-    if isinstance(value, float) and (math.isnan(value) or math.isinf(value)):
-        return None
-    return value if isinstance(value, (bool, int, float, str)) else str(value)
 
 
 def _frame(wl: np.ndarray, series: Mapping[str, np.ndarray],
@@ -227,7 +195,7 @@ def fill_draft_manifest(dataset_id: str, body: DraftManifestFillRequest,
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from None
     draft = draft_manifest(data, prefill=guess)
     # _cell: pandas stores the temperature of an unmatched file as NaN, which JSON cannot hold
-    rows = [ManifestRow(**{str(name): _cell(value) for name, value in row.items()})
+    rows = [ManifestRow.model_validate({str(name): _cell(value) for name, value in row.items()})
             for row in draft.to_dict('records')]
     return DraftManifestResponse(rows=rows, missing=missing_labels(draft))
 

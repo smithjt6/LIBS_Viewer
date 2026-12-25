@@ -6,13 +6,21 @@ import json
 from collections.abc import Callable, Iterator
 from typing import Any, TypeVar
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
 
 from ... import __version__
 from ...core.jobs import TERMINAL_STATES, JobExpired, JobInfo, JobRunner
 from ...core.paths import data_dir, nist_cache_dir, nist_db_path
-from ..schemas import CoreStatusResponse, JobListResponse, JobStatusResponse, PathsInfo
+from ...core.tools import MCP_MAX_TIER, ToolNamespace, ToolTier
+from ..schemas import (
+    CoreStatusResponse,
+    JobListResponse,
+    JobStatusResponse,
+    PathsInfo,
+    ToolListResponse,
+    ToolSchemaInfo,
+)
 
 router = APIRouter(prefix='/core', tags=['core'])
 
@@ -130,3 +138,15 @@ def cancel_job(job_id: str, request: Request) -> JobStatusResponse:
     runner: JobRunner = request.app.state.runner
     _job_lookup(runner.cancel, job_id)
     return _job_response(_job_lookup(runner.status, job_id), runner, include_result=False)
+
+
+@router.get('/tools', response_model=ToolListResponse)
+def list_tools(
+    request: Request,
+    mcp_only: bool = Query(default=False, description='True = Tiers 0-2 only (hides Tier 3)'),
+    namespace: ToolNamespace | None = Query(default=None, description='Filter by namespace'),
+) -> ToolListResponse:
+    '''List registered tool schemas (useful for UI/debugging and inspecting the MCP surface).'''
+    max_tier = MCP_MAX_TIER if mcp_only else ToolTier.USER_ONLY
+    schemas = request.app.state.tools.schemas(max_tier=max_tier, namespace=namespace)
+    return ToolListResponse(tools=[ToolSchemaInfo(**s) for s in schemas])

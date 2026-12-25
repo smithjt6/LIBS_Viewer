@@ -74,6 +74,17 @@ def run_once(folder: Path, manifest: str | None, study: bool) -> None:
         timed("nist.elements", nist_query.elements)
         timed("nist.strong_lines (Ce)", nist_query.strong_lines, "Ce")
 
+    # Tool registry binding & schema export (Chunk 2.5)
+    from libs_viewer.core.tools import ToolTier
+    from libs_viewer.tools import build_tool_registry
+    reg = timed("build_tool_registry", build_tool_registry, store=store)
+    timed("registry.schemas (all)", reg.schemas, max_tier=ToolTier.USER_ONLY)
+    if len(data) > 0:
+        timed("tool: libs.file_summary", reg.invoke, "libs.file_summary",
+              {"dataset_id": did, "file_key": largest_key})
+        timed("tool: libs.detect_peaks", reg.invoke, "libs.detect_peaks",
+              {"dataset_id": did, "file_key": largest_key})
+
     if study:
         if manifest is None:
             raise SystemExit("--study needs --manifest")

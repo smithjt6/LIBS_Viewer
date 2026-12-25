@@ -10,6 +10,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ..core.jobs import JobState
+from ..core.tables import Cell, TableResponse
 from ..libs import LIBSRecipe, SpectrumView
 
 
@@ -73,6 +74,20 @@ class JobSubmittedResponse(BaseModel):
     state: JobState
 
 
+class ToolSchemaInfo(BaseModel):
+    name: str
+    tier: int
+    tier_name: str
+    namespace: str
+    description: str
+    input_schema: dict[str, Any]
+    output_schema: dict[str, Any]
+
+
+class ToolListResponse(BaseModel):
+    tools: list[ToolSchemaInfo]
+
+
 # --------------------------------------------------------------------------- #
 # NIST (/api/nist/...)
 # --------------------------------------------------------------------------- #
@@ -121,15 +136,7 @@ class NISTBuildRequest(BaseModel):
 # --------------------------------------------------------------------------- #
 # LIBS (/api/libs/...)
 # --------------------------------------------------------------------------- #
-Cell = str | int | float | bool | None      # one JSON-safe table cell (NaN / inf -> None)
-
-
-class TableResponse(BaseModel):
-    '''A DataFrame as JSON. `index` has one list per row, so a MultiIndex needs no special case.'''
-    index_names: list[str | None]
-    index: list[list[Cell]]
-    columns: list[Cell]                 # temperatures stay numbers
-    data: list[list[Cell]]              # one list per row
+# Cell and TableResponse live in core/tables.py so tool bindings and FastAPI share them.
 
 
 class DatasetLoadRequest(BaseModel):

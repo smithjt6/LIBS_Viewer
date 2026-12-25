@@ -17,6 +17,7 @@ from ..core.jobs import JobExpired, JobRunner
 from ..core.session import SessionStore
 from ..core.session import store as default_store
 from ..nist.query import NISTDatabaseMissing
+from ..tools import build_tool_registry
 from .cache import BaselineCache
 from .routes import core as core_routes
 from .routes import libs as libs_routes
@@ -87,6 +88,11 @@ def create_app(
     app.state.nist_build_lock = threading.Lock()    # makes 'is a build running?' + submit atomic
     app.state.baseline_cache = BaselineCache()
     app.state.load_lock = threading.Lock()          # warnings.catch_warnings is not thread-safe
+    app.state.tools = build_tool_registry(
+        store=active_store,
+        db_path=app.state.db_path,
+        cache_dir=app.state.cache_dir,
+    )
 
     # Strict Host guard (no CORS middleware is ever added).
     app.add_middleware(StrictHostMiddleware, allowed_hosts=hosts)

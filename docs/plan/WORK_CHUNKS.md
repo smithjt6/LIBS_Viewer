@@ -82,7 +82,7 @@ mapped to the 5 overarching phases.
   - *Done when*: `TestClient` covers Load -> Inspect -> Baseline -> Study -> Cancel -> Export on
     synthetic `.tdms` files.
 
-- [ ] **Chunk 2.5 — Bind `core/tools.py` registry across NIST & LIBS**
+- [x] **Chunk 2.5 — Bind `core/tools.py` registry across NIST & LIBS**
   - Register all Tier 0–2 tools (NIST read-only lookups, LIBS dataset/file inspection, baselines,
     studies, exports) and Tier 3 user-only tools (`nist.build`) in `core/tools.py` with Pydantic
     I/O schemas, so FastAPI and the future MCP server share one registered tool surface.
