@@ -906,6 +906,139 @@
         "title": "ManifestRow",
         "type": "object"
       },
+      "NISTAtomicDataResponse": {
+        "properties": {
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/NISTAtomicRecord"
+            },
+            "title": "Records",
+            "type": "array"
+          }
+        },
+        "required": [
+          "records"
+        ],
+        "title": "NISTAtomicDataResponse",
+        "type": "object"
+      },
+      "NISTAtomicRecord": {
+        "properties": {
+          "atomic_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Atomic Number"
+          },
+          "atomic_weight": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Atomic Weight"
+          },
+          "element": {
+            "title": "Element",
+            "type": "string"
+          },
+          "ground_config": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ground Config"
+          },
+          "ground_g": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ground G"
+          },
+          "ground_j": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ground J"
+          },
+          "ground_term": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ground Term"
+          },
+          "ion_stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ion Stage"
+          },
+          "ionization_energy_cm1": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ionization Energy Cm1"
+          },
+          "ionization_energy_eV": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ionization Energy Ev"
+          },
+          "species": {
+            "title": "Species",
+            "type": "string"
+          }
+        },
+        "required": [
+          "species",
+          "element"
+        ],
+        "title": "NISTAtomicRecord",
+        "type": "object"
+      },
       "NISTBuildRequest": {
         "additionalProperties": false,
         "properties": {
@@ -2627,6 +2760,59 @@
         "summary": "Study Spectrum",
         "tags": [
           "libs"
+        ]
+      }
+    },
+    "/api/nist/atomic-data": {
+      "get": {
+        "description": "Handbook Table 1 atomic weights, ground states, and ionization energies (I and II).",
+        "operationId": "nist_atomic_data_api_nist_atomic_data_get",
+        "parameters": [
+          {
+            "description": "Optional element symbol",
+            "in": "query",
+            "name": "element",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional element symbol",
+              "title": "Element"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NISTAtomicDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Nist Atomic Data",
+        "tags": [
+          "nist"
         ]
       }
     },

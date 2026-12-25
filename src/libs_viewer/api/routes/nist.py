@@ -13,6 +13,8 @@ from ...nist import build as nist_build
 from ...nist import query as nist_query
 from ..schemas import (
     JobSubmittedResponse,
+    NISTAtomicDataResponse,
+    NISTAtomicRecord,
     NISTBuildRequest,
     NISTDatabaseStatus,
     NISTElementsResponse,
@@ -59,6 +61,44 @@ def nist_status(request: Request) -> NISTStatusResponse:
 def nist_elements(request: Request) -> NISTElementsResponse:
     '''Symbols of every element present in the local NIST Handbook database.'''
     return NISTElementsResponse(elements=nist_query.elements(_handbook_path(request)))
+
+
+def _finite_float(value: object) -> float | None:
+    if value is None:
+        return None
+    f = float(value)
+    return f if math.isfinite(f) else None
+
+
+def _clean_int(value: object) -> int | None:
+    f = _finite_float(value)
+    return int(f) if f is not None else None
+
+
+@router.get('/atomic-data', response_model=NISTAtomicDataResponse)
+def nist_atomic_data(
+    request: Request,
+    element: str | None = Query(default=None, min_length=1, description='Optional element symbol'),
+) -> NISTAtomicDataResponse:
+    '''Handbook Table 1 atomic weights, ground states, and ionization energies (I and II).'''
+    df = nist_query.atomic_data(element=element, db_path=_handbook_path(request))
+    records = [
+        NISTAtomicRecord(
+            species=str(row.species),
+            element=str(row.element),
+            ion_stage=None if row.ion_stage is None else str(row.ion_stage),
+            atomic_number=_clean_int(row.atomic_number),
+            atomic_weight=_finite_float(row.atomic_weight),
+            ground_config=None if row.ground_config is None else str(row.ground_config),
+            ground_term=None if row.ground_term is None else str(row.ground_term),
+            ground_j=None if row.ground_j is None else str(row.ground_j),
+            ground_g=_clean_int(row.ground_g),
+            ionization_energy_eV=_finite_float(row.ionization_energy_eV),
+            ionization_energy_cm1=_finite_float(row.ionization_energy_cm1),
+        )
+        for row in df.itertuples(index=False)
+    ]
+    return NISTAtomicDataResponse(records=records)
 
 
 @router.get('/lines', response_model=NISTLinesResponse)

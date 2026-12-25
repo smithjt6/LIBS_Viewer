@@ -11,8 +11,8 @@ dist/
 nist_handbook.sqlite
 nist_cache/
 
-# example data (tests use small synthetic files and tests/fixtures)
-data/
+# example data in repo root (tests use small synthetic files and tests/fixtures)
+/data/
 # generated analysis outputs (tables, charts)
 output/
 old_scratch_work/

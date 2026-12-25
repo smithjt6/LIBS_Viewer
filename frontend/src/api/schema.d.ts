@@ -347,6 +347,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/nist/atomic-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Nist Atomic Data
+         * @description Handbook Table 1 atomic weights, ground states, and ionization energies (I and II).
+         */
+        get: operations["nist_atomic_data_api_nist_atomic_data_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/nist/build": {
         parameters: {
             query?: never;
@@ -743,6 +763,36 @@ export interface components {
             temperature?: number | null;
             /** Use Columns */
             use_columns?: string[] | null;
+        };
+        /** NISTAtomicDataResponse */
+        NISTAtomicDataResponse: {
+            /** Records */
+            records: components["schemas"]["NISTAtomicRecord"][];
+        };
+        /** NISTAtomicRecord */
+        NISTAtomicRecord: {
+            /** Atomic Number */
+            atomic_number?: number | null;
+            /** Atomic Weight */
+            atomic_weight?: number | null;
+            /** Element */
+            element: string;
+            /** Ground Config */
+            ground_config?: string | null;
+            /** Ground G */
+            ground_g?: number | null;
+            /** Ground J */
+            ground_j?: string | null;
+            /** Ground Term */
+            ground_term?: string | null;
+            /** Ion Stage */
+            ion_stage?: string | null;
+            /** Ionization Energy Cm1 */
+            ionization_energy_cm1?: number | null;
+            /** Ionization Energy Ev */
+            ionization_energy_eV?: number | null;
+            /** Species */
+            species: string;
         };
         /** NISTBuildRequest */
         NISTBuildRequest: {
@@ -1587,6 +1637,38 @@ export interface operations {
                 };
                 content: {
                     "application/octet-stream": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    nist_atomic_data_api_nist_atomic_data_get: {
+        parameters: {
+            query?: {
+                /** @description Optional element symbol */
+                element?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NISTAtomicDataResponse"];
                 };
             };
             /** @description Validation Error */

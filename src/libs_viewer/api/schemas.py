@@ -124,6 +124,24 @@ class NISTLinesResponse(BaseModel):
     lines: list[NISTLineRecord]
 
 
+class NISTAtomicRecord(BaseModel):
+    species: str
+    element: str
+    ion_stage: str | None = None
+    atomic_number: int | None = None
+    atomic_weight: float | None = None
+    ground_config: str | None = None
+    ground_term: str | None = None
+    ground_j: str | None = None
+    ground_g: int | None = None
+    ionization_energy_eV: float | None = None
+    ionization_energy_cm1: float | None = None
+
+
+class NISTAtomicDataResponse(BaseModel):
+    records: list[NISTAtomicRecord]
+
+
 class NISTBuildRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
 

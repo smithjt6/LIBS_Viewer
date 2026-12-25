@@ -196,6 +196,7 @@ class TestNistRoutes:
             assert body['asd']['exists'] is False
 
             assert client.get('/api/nist/elements').status_code == 503
+            assert client.get('/api/nist/atomic-data').status_code == 503
             assert client.get('/api/nist/lines', params={'element': 'Ce'}).status_code == 503
 
     def test_status_elements_and_lines_against_offline_fixture(self, nist_db):
@@ -209,6 +210,24 @@ class TestNistRoutes:
 
             els = client.get('/api/nist/elements').json()['elements']
             assert els == ['Ce', 'Gd']
+
+            # Table 1 atomic_data (all elements and single-element filter)
+            ad_all = client.get('/api/nist/atomic-data')
+            assert ad_all.status_code == 200
+            ad_payload = ad_all.json()
+            assert {row['element'] for row in ad_payload['records']} == {'Ce', 'Gd'}
+            json.dumps(ad_payload, allow_nan=False)
+
+            ad_ce = client.get('/api/nist/atomic-data', params={'element': 'Ce'})
+            assert ad_ce.status_code == 200
+            ce_recs = ad_ce.json()['records']
+            assert len(ce_recs) >= 2
+            assert all(row['element'] == 'Ce' for row in ce_recs)
+            assert any(row['atomic_number'] == 58 and row['atomic_weight'] for row in ce_recs)
+
+            ad_missing = client.get('/api/nist/atomic-data', params={'element': 'Xx'})
+            assert ad_missing.status_code == 200
+            assert ad_missing.json()['records'] == []
 
             r = client.get('/api/nist/lines', params={'element': 'Ce', 'wl_min': 390, 'wl_max': 430})
             assert r.status_code == 200

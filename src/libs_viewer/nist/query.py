@@ -107,6 +107,26 @@ def elements(db_path: str | Path | None = None) -> list[str]:
     return [r[0] for r in rows]
 
 
+def atomic_data(element: str | None = None,
+                db_path: str | Path | None = None) -> pd.DataFrame:
+    '''
+    Handbook Table 1 atomic data (atomic number, atomic weight, ground state, ionization
+    energies for I and II). Pass `element` for one symbol, or None for all stored elements.
+    '''
+    sql = (
+        'SELECT species, element, ion_stage, atomic_number, atomic_weight, '
+        'ground_config, ground_term, ground_j, ground_g, '
+        'ionization_energy_eV, ionization_energy_cm1 FROM atomic_data'
+    )
+    params: list = []
+    if element is not None:
+        sql += ' WHERE element = ?'
+        params.append(element)
+    sql += ' ORDER BY atomic_number, element, ion_stage'
+    with closing(connect(db_path)) as con:
+        return pd.read_sql_query(sql, con, params=params)
+
+
 def lines_near(wavelengths, tol: float = 0.1, elements: list[str] | None = None,
                species: tuple[str, ...] = ('I', 'II'),
                db_path: str | Path | None = None) -> pd.DataFrame:
