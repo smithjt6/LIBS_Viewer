@@ -94,7 +94,7 @@ mapped to the 5 overarching phases.
 ## Phase 3 — TypeScript Frontend & Clickable `.exe` Launcher
 *Branch: `feat/ts-desktop-app`*
 
-- [ ] **Chunk 3.1 — Frontend scaffold, generated TS types & Load page**
+- [x] **Chunk 3.1 — Frontend scaffold, generated TS types & Load page**
   - Scaffold `frontend/` (Vite + React + TypeScript) + `openapi-typescript` generated types +
     typed API client (`X-Session-Token`, `Float32Array` binary decoding, streamed progress).
   - Build top-level app shell (with instrument switcher: `LIBS` active, `ICP-MS (Planned)` stub)

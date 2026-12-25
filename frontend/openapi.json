@@ -1,0 +1,2824 @@
+{
+  "components": {
+    "schemas": {
+      "BaselineFitRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "max_shots": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "single_shot only",
+            "title": "Max Shots"
+          },
+          "method": {
+            "default": "snip",
+            "title": "Method",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "title": "Params",
+            "type": "object"
+          },
+          "thin_minmax": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Buckets; the response keeps min and max of each",
+            "title": "Thin Minmax"
+          },
+          "view": {
+            "default": "mean",
+            "enum": [
+              "mean",
+              "locations",
+              "single_shot"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "title": "BaselineFitRequest",
+        "type": "object"
+      },
+      "BaselineMethodInfo": {
+        "properties": {
+          "defaults": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "title": "Defaults",
+            "type": "object"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "params": {
+            "items": {
+              "$ref": "#/components/schemas/BaselineParamInfo"
+            },
+            "title": "Params",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "defaults",
+          "params"
+        ],
+        "title": "BaselineMethodInfo",
+        "type": "object"
+      },
+      "BaselineMethodsResponse": {
+        "properties": {
+          "methods": {
+            "items": {
+              "$ref": "#/components/schemas/BaselineMethodInfo"
+            },
+            "title": "Methods",
+            "type": "array"
+          }
+        },
+        "required": [
+          "methods"
+        ],
+        "title": "BaselineMethodsResponse",
+        "type": "object"
+      },
+      "BaselineParamInfo": {
+        "additionalProperties": true,
+        "description": "One parameter of a baseline method, with hints for the UI control.",
+        "properties": {
+          "default": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Default"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "options": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options"
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scale"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          },
+          "type": {
+            "enum": [
+              "int",
+              "float"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "default"
+        ],
+        "title": "BaselineParamInfo",
+        "type": "object"
+      },
+      "CoreStatusResponse": {
+        "properties": {
+          "paths": {
+            "$ref": "#/components/schemas/PathsInfo"
+          },
+          "session": {
+            "$ref": "#/components/schemas/SessionStatsResponse"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "paths",
+          "session"
+        ],
+        "title": "CoreStatusResponse",
+        "type": "object"
+      },
+      "DatasetListResponse": {
+        "properties": {
+          "datasets": {
+            "items": {
+              "$ref": "#/components/schemas/SessionEntryInfo"
+            },
+            "title": "Datasets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "datasets"
+        ],
+        "title": "DatasetListResponse",
+        "type": "object"
+      },
+      "DatasetLoadRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "folder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Manifests only: the folder its file paths are relative to (default: the manifest's)",
+            "title": "Folder"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "path": {
+            "description": "A .tdms file, a folder, or a .csv/.xlsx/.xlsm manifest",
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          },
+          "recursive": {
+            "default": false,
+            "description": "Folders only: include subfolders",
+            "title": "Recursive",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "DatasetLoadRequest",
+        "type": "object"
+      },
+      "DatasetResponse": {
+        "properties": {
+          "dataset_id": {
+            "title": "Dataset Id",
+            "type": "string"
+          },
+          "files": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "has_manifest": {
+            "title": "Has Manifest",
+            "type": "boolean"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "overview": {
+            "$ref": "#/components/schemas/TableResponse"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "dataset_id",
+          "label",
+          "source",
+          "files",
+          "overview",
+          "warnings",
+          "has_manifest"
+        ],
+        "title": "DatasetResponse",
+        "type": "object"
+      },
+      "DraftManifestFillRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "pattern": {
+            "description": "e.g. '{element}/{sample}/*{temperature}*'",
+            "minLength": 1,
+            "title": "Pattern",
+            "type": "string"
+          },
+          "temperatures": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperatures"
+          }
+        },
+        "required": [
+          "pattern"
+        ],
+        "title": "DraftManifestFillRequest",
+        "type": "object"
+      },
+      "DraftManifestResponse": {
+        "properties": {
+          "missing": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Missing",
+            "type": "object"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ManifestRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows",
+          "missing"
+        ],
+        "title": "DraftManifestResponse",
+        "type": "object"
+      },
+      "FileSummaryResponse": {
+        "description": "`libs.describe_file` output.",
+        "properties": {
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "max_peak_counts": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Peak Counts"
+          },
+          "n_locations": {
+            "title": "N Locations",
+            "type": "integer"
+          },
+          "n_pixels": {
+            "title": "N Pixels",
+            "type": "integer"
+          },
+          "n_saturated_spectra": {
+            "title": "N Saturated Spectra",
+            "type": "integer"
+          },
+          "n_spectra": {
+            "title": "N Spectra",
+            "type": "integer"
+          },
+          "params": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Params",
+            "type": "object"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "saturated_ranges_nm": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Saturated Ranges Nm",
+            "type": "array"
+          },
+          "shots_per_location": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Shots Per Location",
+            "type": "object"
+          },
+          "storage": {
+            "title": "Storage",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "varying_params": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Varying Params",
+            "type": "array"
+          },
+          "wavelength_range_nm": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Wavelength Range Nm",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "path",
+          "summary",
+          "storage",
+          "n_locations",
+          "n_spectra",
+          "n_pixels",
+          "wavelength_range_nm",
+          "shots_per_location",
+          "params",
+          "varying_params",
+          "saturated_ranges_nm",
+          "n_saturated_spectra",
+          "max_peak_counts"
+        ],
+        "title": "FileSummaryResponse",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "JobListResponse": {
+        "properties": {
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/JobStatusResponse"
+            },
+            "title": "Jobs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "jobs"
+        ],
+        "title": "JobListResponse",
+        "type": "object"
+      },
+      "JobStatusResponse": {
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "number"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "finished": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "result": {
+            "title": "Result"
+          },
+          "result_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Error"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "started": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "job_id",
+          "kind",
+          "state",
+          "done",
+          "total",
+          "message",
+          "error",
+          "created",
+          "started",
+          "finished",
+          "seq"
+        ],
+        "title": "JobStatusResponse",
+        "type": "object"
+      },
+      "JobSubmittedResponse": {
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "kind",
+          "state"
+        ],
+        "title": "JobSubmittedResponse",
+        "type": "object"
+      },
+      "LIBSRecipe": {
+        "additionalProperties": false,
+        "description": "Typed, versioned description of how a LIBS temperature study is analysed.\n\nOne schema drives the Inspect -> Study handoff in the UI, saved `settings.json`\nprovenance files, the internal FastAPI backend, and future MCP tools.",
+        "properties": {
+          "baseline": {
+            "default": "snip",
+            "title": "Baseline",
+            "type": "string"
+          },
+          "baseline_params": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "title": "Baseline Params",
+            "type": "object"
+          },
+          "instrument": {
+            "const": "libs",
+            "default": "libs",
+            "title": "Instrument",
+            "type": "string"
+          },
+          "interferents": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interferents"
+          },
+          "lines": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "items": {
+                        "type": "number"
+                      },
+                      "type": "array"
+                    },
+                    {
+                      "additionalProperties": {
+                        "type": "number"
+                      },
+                      "type": "object"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lines"
+          },
+          "min_prominence": {
+            "default": 0.25,
+            "minimum": 0.0,
+            "title": "Min Prominence",
+            "type": "number"
+          },
+          "n_lines": {
+            "default": 4,
+            "minimum": 1.0,
+            "title": "N Lines",
+            "type": "integer"
+          },
+          "ref": {
+            "default": 300.0,
+            "title": "Ref",
+            "type": "number"
+          },
+          "scatter": {
+            "default": true,
+            "title": "Scatter",
+            "type": "boolean"
+          },
+          "schema_version": {
+            "default": 1,
+            "maximum": 1.0,
+            "minimum": 1.0,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "total_row": {
+            "default": "Total (excl. sat.)",
+            "enum": [
+              "Total",
+              "Total (excl. sat.)"
+            ],
+            "title": "Total Row",
+            "type": "string"
+          }
+        },
+        "title": "LIBSRecipe",
+        "type": "object"
+      },
+      "ManifestRow": {
+        "additionalProperties": false,
+        "description": "One file of a draft manifest; labels are None until filled in.",
+        "properties": {
+          "element": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Element"
+          },
+          "file": {
+            "title": "File",
+            "type": "string"
+          },
+          "sample": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample"
+          },
+          "temperature": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature"
+          },
+          "use_columns": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Use Columns"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "ManifestRow",
+        "type": "object"
+      },
+      "NISTBuildRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "elements": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elements"
+          },
+          "force_refresh": {
+            "default": false,
+            "title": "Force Refresh",
+            "type": "boolean"
+          },
+          "source": {
+            "default": "handbook",
+            "enum": [
+              "handbook",
+              "asd"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "use_cache": {
+            "default": true,
+            "title": "Use Cache",
+            "type": "boolean"
+          }
+        },
+        "title": "NISTBuildRequest",
+        "type": "object"
+      },
+      "NISTDatabaseStatus": {
+        "properties": {
+          "elements": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elements"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "exists": {
+            "title": "Exists",
+            "type": "boolean"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "rows": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rows"
+          },
+          "size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Bytes"
+          }
+        },
+        "required": [
+          "path",
+          "exists"
+        ],
+        "title": "NISTDatabaseStatus",
+        "type": "object"
+      },
+      "NISTElementsResponse": {
+        "properties": {
+          "elements": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Elements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "elements"
+        ],
+        "title": "NISTElementsResponse",
+        "type": "object"
+      },
+      "NISTLineRecord": {
+        "properties": {
+          "intensity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intensity"
+          },
+          "species": {
+            "title": "Species",
+            "type": "string"
+          },
+          "wavelength_nm": {
+            "title": "Wavelength Nm",
+            "type": "number"
+          }
+        },
+        "required": [
+          "species",
+          "wavelength_nm",
+          "intensity"
+        ],
+        "title": "NISTLineRecord",
+        "type": "object"
+      },
+      "NISTLinesResponse": {
+        "properties": {
+          "element": {
+            "title": "Element",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/NISTLineRecord"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "source": {
+            "enum": [
+              "handbook",
+              "asd"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "element",
+          "source",
+          "lines"
+        ],
+        "title": "NISTLinesResponse",
+        "type": "object"
+      },
+      "NISTStatusResponse": {
+        "properties": {
+          "asd": {
+            "$ref": "#/components/schemas/NISTDatabaseStatus"
+          },
+          "handbook": {
+            "$ref": "#/components/schemas/NISTDatabaseStatus"
+          }
+        },
+        "required": [
+          "handbook",
+          "asd"
+        ],
+        "title": "NISTStatusResponse",
+        "type": "object"
+      },
+      "PathsInfo": {
+        "properties": {
+          "data_dir": {
+            "title": "Data Dir",
+            "type": "string"
+          },
+          "nist_cache": {
+            "title": "Nist Cache",
+            "type": "string"
+          },
+          "nist_db": {
+            "title": "Nist Db",
+            "type": "string"
+          }
+        },
+        "required": [
+          "data_dir",
+          "nist_db",
+          "nist_cache"
+        ],
+        "title": "PathsInfo",
+        "type": "object"
+      },
+      "SessionBucketCounts": {
+        "properties": {
+          "datasets": {
+            "title": "Datasets",
+            "type": "integer"
+          },
+          "studies": {
+            "title": "Studies",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "datasets",
+          "studies"
+        ],
+        "title": "SessionBucketCounts",
+        "type": "object"
+      },
+      "SessionEntryInfo": {
+        "description": "One stored dataset or study (`SessionStore` Entry.info() without the recency counter).",
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "nbytes": {
+            "title": "Nbytes",
+            "type": "integer"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "label",
+          "source",
+          "nbytes",
+          "created"
+        ],
+        "title": "SessionEntryInfo",
+        "type": "object"
+      },
+      "SessionLimits": {
+        "properties": {
+          "max_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Bytes"
+          },
+          "max_datasets": {
+            "title": "Max Datasets",
+            "type": "integer"
+          },
+          "max_studies": {
+            "title": "Max Studies",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_datasets",
+          "max_studies",
+          "max_bytes"
+        ],
+        "title": "SessionLimits",
+        "type": "object"
+      },
+      "SessionStatsResponse": {
+        "properties": {
+          "counts_by_bucket": {
+            "$ref": "#/components/schemas/SessionBucketCounts"
+          },
+          "counts_by_kind": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts By Kind",
+            "type": "object"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/SessionLimits"
+          },
+          "over_budget": {
+            "title": "Over Budget",
+            "type": "boolean"
+          },
+          "total_estimated_bytes": {
+            "title": "Total Estimated Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "counts_by_bucket",
+          "counts_by_kind",
+          "total_estimated_bytes",
+          "over_budget",
+          "limits"
+        ],
+        "title": "SessionStatsResponse",
+        "type": "object"
+      },
+      "StudyListResponse": {
+        "properties": {
+          "studies": {
+            "items": {
+              "$ref": "#/components/schemas/SessionEntryInfo"
+            },
+            "title": "Studies",
+            "type": "array"
+          }
+        },
+        "required": [
+          "studies"
+        ],
+        "title": "StudyListResponse",
+        "type": "object"
+      },
+      "StudyResponse": {
+        "properties": {
+          "line_tables": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/TableResponse"
+            },
+            "title": "Line Tables",
+            "type": "object"
+          },
+          "lines": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "number"
+              },
+              "type": "object"
+            },
+            "title": "Lines",
+            "type": "object"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "samples": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Samples",
+            "type": "array"
+          },
+          "settings": {
+            "additionalProperties": true,
+            "title": "Settings",
+            "type": "object"
+          },
+          "skipped_lines": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Skipped Lines",
+            "type": "object"
+          },
+          "study_id": {
+            "title": "Study Id",
+            "type": "string"
+          },
+          "tables": {
+            "$ref": "#/components/schemas/StudyTables"
+          },
+          "temperatures": {
+            "additionalProperties": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Temperatures",
+            "type": "object"
+          }
+        },
+        "required": [
+          "study_id",
+          "settings",
+          "notes",
+          "samples",
+          "temperatures",
+          "lines",
+          "skipped_lines",
+          "line_tables",
+          "tables"
+        ],
+        "title": "StudyResponse",
+        "type": "object"
+      },
+      "StudySubmitRequest": {
+        "additionalProperties": false,
+        "description": "Start a study on a loaded dataset. File labels come from `manifest_rows` or `pattern`, or,\nwith neither, from the manifest the dataset was loaded with.",
+        "properties": {
+          "dataset_id": {
+            "title": "Dataset Id",
+            "type": "string"
+          },
+          "elements": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elements"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "manifest_rows": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ManifestRow"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manifest Rows"
+          },
+          "pattern": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pattern"
+          },
+          "recipe": {
+            "$ref": "#/components/schemas/LIBSRecipe"
+          },
+          "temperatures": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperatures"
+          }
+        },
+        "required": [
+          "dataset_id"
+        ],
+        "title": "StudySubmitRequest",
+        "type": "object"
+      },
+      "StudyTables": {
+        "properties": {
+          "areas": {
+            "$ref": "#/components/schemas/TableResponse"
+          },
+          "overview": {
+            "$ref": "#/components/schemas/TableResponse"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/TableResponse"
+          },
+          "r_direct": {
+            "$ref": "#/components/schemas/TableResponse"
+          },
+          "r_rel": {
+            "$ref": "#/components/schemas/TableResponse"
+          },
+          "scatter": {
+            "$ref": "#/components/schemas/TableResponse"
+          }
+        },
+        "required": [
+          "plan",
+          "overview",
+          "areas",
+          "r_direct",
+          "r_rel",
+          "scatter"
+        ],
+        "title": "StudyTables",
+        "type": "object"
+      },
+      "TableResponse": {
+        "description": "A DataFrame as JSON. `index` has one list per row, so a MultiIndex needs no special case.",
+        "properties": {
+          "columns": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "data": {
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "index": {
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Index",
+            "type": "array"
+          },
+          "index_names": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Index Names",
+            "type": "array"
+          }
+        },
+        "required": [
+          "index_names",
+          "index",
+          "columns",
+          "data"
+        ],
+        "title": "TableResponse",
+        "type": "object"
+      },
+      "ToolListResponse": {
+        "properties": {
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/ToolSchemaInfo"
+            },
+            "title": "Tools",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tools"
+        ],
+        "title": "ToolListResponse",
+        "type": "object"
+      },
+      "ToolSchemaInfo": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "input_schema": {
+            "additionalProperties": true,
+            "title": "Input Schema",
+            "type": "object"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "namespace": {
+            "title": "Namespace",
+            "type": "string"
+          },
+          "output_schema": {
+            "additionalProperties": true,
+            "title": "Output Schema",
+            "type": "object"
+          },
+          "tier": {
+            "title": "Tier",
+            "type": "integer"
+          },
+          "tier_name": {
+            "title": "Tier Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "tier",
+          "tier_name",
+          "namespace",
+          "description",
+          "input_schema",
+          "output_schema"
+        ],
+        "title": "ToolSchemaInfo",
+        "type": "object"
+      },
+      "UnloadResponse": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "unloaded": {
+            "title": "Unloaded",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "unloaded"
+        ],
+        "title": "UnloadResponse",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "LIBS Viewer Local API",
+    "version": "0.2.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/core/jobs": {
+      "get": {
+        "description": "List all tracked background jobs in submission order.",
+        "operationId": "list_jobs_api_core_jobs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Jobs",
+        "tags": [
+          "core"
+        ]
+      }
+    },
+    "/api/core/jobs/{job_id}": {
+      "delete": {
+        "description": "Request cooperative cancellation of a queued or running background job.",
+        "operationId": "cancel_job_api_core_jobs__job_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Job",
+        "tags": [
+          "core"
+        ]
+      },
+      "get": {
+        "description": "Status snapshot (and lightweight result handle once succeeded) for one job.",
+        "operationId": "get_job_api_core_jobs__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Job",
+        "tags": [
+          "core"
+        ]
+      }
+    },
+    "/api/core/jobs/{job_id}/events": {
+      "get": {
+        "description": "Stream job progress updates as NDJSON (`application/x-ndjson`, one JSON object per line)\nuntil the job reaches a terminal state (`succeeded`, `failed`, or `cancelled`).\n\nConsumed via `fetch()` with `X-Session-Token` (never EventSource / query tokens).",
+        "operationId": "stream_job_events_api_core_jobs__job_id__events_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stream Job Events",
+        "tags": [
+          "core"
+        ]
+      }
+    },
+    "/api/core/status": {
+      "get": {
+        "description": "App version, per-user data paths, and active SessionStore memory stats.",
+        "operationId": "core_status_api_core_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoreStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Core Status",
+        "tags": [
+          "core"
+        ]
+      }
+    },
+    "/api/core/tools": {
+      "get": {
+        "description": "List registered tool schemas (useful for UI/debugging and inspecting the MCP surface).",
+        "operationId": "list_tools_api_core_tools_get",
+        "parameters": [
+          {
+            "description": "True = Tiers 0-2 only (hides Tier 3)",
+            "in": "query",
+            "name": "mcp_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "True = Tiers 0-2 only (hides Tier 3)",
+              "title": "Mcp Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Filter by namespace",
+            "in": "query",
+            "name": "namespace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "core",
+                    "nist",
+                    "libs",
+                    "icpms"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by namespace",
+              "title": "Namespace"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Tools",
+        "tags": [
+          "core"
+        ]
+      }
+    },
+    "/api/libs/baselines": {
+      "get": {
+        "description": "Every registered baseline method with its parameters and UI hints.",
+        "operationId": "list_baselines_api_libs_baselines_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BaselineMethodsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Baselines",
+        "tags": [
+          "libs"
+        ]
+      }
+    },
+    "/api/libs/datasets": {
+      "get": {
+        "description": "List loaded LIBS datasets, least recently used first.",
+        "operationId": "list_datasets_api_libs_datasets_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Datasets",
+        "tags": [
+          "libs"
+        ]
+      },
+      "post": {
+        "description": "Load a `.tdms` file, folder, or manifest into the session store.",
+        "operationId": "load_dataset_api_libs_datasets_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatasetLoadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Load Dataset",
+        "tags": [
+          "libs"
+        ]
+      }
+    },
+    "/api/libs/datasets/{dataset_id}": {
+      "delete": {
+        "description": "Free a LIBS dataset and its cached baselines. Idempotent (`unloaded=False` if absent).",
+        "operationId": "unload_dataset_api_libs_datasets__dataset_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dataset_id",
+            "required": true,
+            "schema": {
+              "title": "Dataset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnloadResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unload Dataset",
+        "tags": [
+          "libs"
+        ]
+      }
+    },
+    "/api/libs/datasets/{dataset_id}/draft-manifest/fill": {
+      "post": {
+        "description": "Suggest element / sample / temperature labels from the file names, for the user to check.",
+        "operationId": "fill_draft_manifest_api_libs_datasets__dataset_id__draft_manifest_fill_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dataset_id",
+            "required": true,
+            "schema": {
+              "title": "Dataset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftManifestFillRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftManifestResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fill Draft Manifest",
+        "tags": [
+          "libs"
+        ]
+      }
+    },
+    "/api/libs/datasets/{dataset_id}/files/{file_key}/baseline": {
+      "post": {
+        "description": "Fit (or fetch from the cache) the continuum of each selected series, as a Float32 frame with\ntwo series per spectrum: `baseline:<name>` and `corrected:<name>`, in that order.",
+        "operationId": "fit_file_baseline_api_libs_datasets__dataset_id__files__file_key__baseline_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dataset_id",
+            "required": true,
+            "schema": {
+              "title": "Dataset Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "file_key",
+            "required": true,
+            "schema": {
+              "title": "File Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BaselineFitRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Float32 frame, see api/binary.py"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fit File Baseline",
+        "tags": [
+          "libs"
+        ]
+      }
+    },
+    "/api/libs/datasets/{dataset_id}/files/{file_key}/spectrum": {
+      "get": {
+        "description": "Per-shot spectra of one file as a Float32 frame, series named as in `select_spectra`.",
+        "operationId": "file_spectrum_api_libs_datasets__dataset_id__files__file_key__spectrum_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dataset_id",
+            "required": true,
+            "schema": {
+              "title": "Dataset Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "file_key",
+            "required": true,
+            "schema": {
+              "title": "File Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "mean",
+              "enum": [
+                "mean",
+                "locations",
+                "single_shot"
+              ],
+              "title": "View",
+              "type": "string"
+            }
+          },
+          {
+            "description": "single_shot only",
+            "in": "query",
+            "name": "max_shots",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "single_shot only",
+              "title": "Max Shots"
+            }
+          },
+          {
+            "description": "Thin to the min and max of this many buckets",
+            "in": "query",
+            "name": "thin_minmax",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Thin to the min and max of this many buckets",
+              "title": "Thin Minmax"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Float32 frame, see api/binary.py"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "File Spectrum",
+        "tags": [
+          "libs"
+        ]
+      }
+    },
+    "/api/libs/datasets/{dataset_id}/files/{file_key}/summary": {
+      "get": {
+        "description": "Return layout, acquisition parameters, and saturation summary for one file.",
+        "operationId": "file_summary_api_libs_datasets__dataset_id__files__file_key__summary_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dataset_id",
+            "required": true,
+            "schema": {
+              "title": "Dataset Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "file_key",
+            "required": true,
+            "schema": {
+              "title": "File Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileSummaryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "File Summary",
+        "tags": [
+          "libs"
+        ]
+      }
+    },
+    "/api/libs/studies": {
+      "get": {
+        "description": "List finished LIBS studies, least recently used first.",
+        "operationId": "list_studies_api_libs_studies_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudyListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Studies",
+        "tags": [
+          "libs"
+        ]
+      },
+      "post": {
+        "description": "Run a study in the background. Follow `/api/core/jobs/{job_id}/events`; the finished job's\nresult is `{\"study_id\": ...}`.",
+        "operationId": "submit_study_api_libs_studies_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudySubmitRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobSubmittedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Study",
+        "tags": [
+          "libs"
+        ]
+      }
+    },
+    "/api/libs/studies/{study_id}": {
+      "delete": {
+        "description": "Free a finished LIBS study. Idempotent (`unloaded=False` if absent).",
+        "operationId": "unload_study_api_libs_studies__study_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "study_id",
+            "required": true,
+            "schema": {
+              "title": "Study Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnloadResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unload Study",
+        "tags": [
+          "libs"
+        ]
+      },
+      "get": {
+        "description": "Settings, notes, lines and every table of a finished study.",
+        "operationId": "get_study_api_libs_studies__study_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "study_id",
+            "required": true,
+            "schema": {
+              "title": "Study Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Study",
+        "tags": [
+          "libs"
+        ]
+      }
+    },
+    "/api/libs/studies/{study_id}/export.zip": {
+      "get": {
+        "description": "The study's CSV tables, settings.json and summary.txt as a zip attachment.",
+        "operationId": "export_study_api_libs_studies__study_id__export_zip_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "study_id",
+            "required": true,
+            "schema": {
+              "title": "Study Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Everything StudyResult.save() writes"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Study",
+        "tags": [
+          "libs"
+        ]
+      }
+    },
+    "/api/libs/studies/{study_id}/spectrum": {
+      "get": {
+        "description": "Mean per-shot spectra of one sample, one series per temperature named `f'{t:g}'` in rising\norder. With `baseline`, all `baseline:<t>` / `corrected:<t>` pairs follow. Saturated ranges\nare the sample's mask (`result.masks`).",
+        "operationId": "study_spectrum_api_libs_studies__study_id__spectrum_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "study_id",
+            "required": true,
+            "schema": {
+              "title": "Study Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sample",
+            "required": true,
+            "schema": {
+              "title": "Sample",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Default: every temperature",
+            "in": "query",
+            "name": "temperature",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Default: every temperature",
+              "title": "Temperature"
+            }
+          },
+          {
+            "description": "Add the study's own baseline fits",
+            "in": "query",
+            "name": "baseline",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Add the study's own baseline fits",
+              "title": "Baseline",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "thin_minmax",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Thin Minmax"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Float32 frame, see api/binary.py"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Study Spectrum",
+        "tags": [
+          "libs"
+        ]
+      }
+    },
+    "/api/nist/build": {
+      "post": {
+        "description": "Tier 3 (user-only, UI/CLI only): start a background job building or refreshing the\nlocal NIST database. Returns `job_id`; monitor progress via `/api/core/jobs/{job_id}/events`.",
+        "operationId": "start_nist_build_api_nist_build_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NISTBuildRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobSubmittedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Nist Build",
+        "tags": [
+          "nist"
+        ]
+      }
+    },
+    "/api/nist/elements": {
+      "get": {
+        "description": "Symbols of every element present in the local NIST Handbook database.",
+        "operationId": "nist_elements_api_nist_elements_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NISTElementsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Nist Elements",
+        "tags": [
+          "nist"
+        ]
+      }
+    },
+    "/api/nist/lines": {
+      "get": {
+        "description": "Strong lines of one element (air wavelengths in nm) for client-side filtering.",
+        "operationId": "nist_lines_api_nist_lines_get",
+        "parameters": [
+          {
+            "description": "Element symbol, e.g. Ce",
+            "in": "query",
+            "name": "element",
+            "required": true,
+            "schema": {
+              "description": "Element symbol, e.g. Ce",
+              "minLength": 1,
+              "title": "Element",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Line database source",
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "default": "handbook",
+              "description": "Line database source",
+              "enum": [
+                "handbook",
+                "asd"
+              ],
+              "title": "Source",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Ion stages to include",
+            "in": "query",
+            "name": "species",
+            "required": false,
+            "schema": {
+              "default": [
+                "I",
+                "II"
+              ],
+              "description": "Ion stages to include",
+              "items": {
+                "type": "string"
+              },
+              "title": "Species",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Minimum wavelength (nm)",
+            "in": "query",
+            "name": "wl_min",
+            "required": false,
+            "schema": {
+              "default": 186.0,
+              "description": "Minimum wavelength (nm)",
+              "title": "Wl Min",
+              "type": "number"
+            }
+          },
+          {
+            "description": "Maximum wavelength (nm)",
+            "in": "query",
+            "name": "wl_max",
+            "required": false,
+            "schema": {
+              "default": 1050.0,
+              "description": "Maximum wavelength (nm)",
+              "title": "Wl Max",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NISTLinesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Nist Lines",
+        "tags": [
+          "nist"
+        ]
+      }
+    },
+    "/api/nist/status": {
+      "get": {
+        "description": "Status and row counts for local NIST databases (never raises if missing).",
+        "operationId": "nist_status_api_nist_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NISTStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Nist Status",
+        "tags": [
+          "nist"
+        ]
+      }
+    }
+  }
+}
