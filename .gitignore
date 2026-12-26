@@ -28,3 +28,4 @@ frontend/node_modules/
 frontend/dist/
 frontend/*.local
 frontend/*.tsbuildinfo
+src/libs_viewer/app/static/

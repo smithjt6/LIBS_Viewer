@@ -8,9 +8,10 @@ from collections.abc import Iterable
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, FastAPI, Request, status
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, status
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pandas import errors as pd_errors
-from fastapi.responses import JSONResponse
 
 from .. import __version__
 from ..core.jobs import JobExpired, JobRunner
@@ -35,6 +36,7 @@ def create_app(
     db_path: str | Path | None = None,
     cache_dir: str | Path | None = None,
     expose_docs: bool = False,
+    static_dir: str | Path | None = None,
 ) -> FastAPI:
     '''
     Build a locked-down local FastAPI application.
@@ -131,5 +133,32 @@ def create_app(
     api.include_router(nist_routes.router)
     api.include_router(libs_routes.router)
     app.include_router(api)
+
+    # Optional bundled frontend (Chunk 3.4 desktop app): serve built Vite assets from the same
+    # loopback origin. Never injects the session token into HTML — pywebview hands the token
+    # directly to the native window via `window.pywebview.api.get_session_token()`.
+    if static_dir is not None:
+        static_root = Path(static_dir).resolve()
+        index_html = static_root / 'index.html'
+        if not index_html.is_file():
+            raise FileNotFoundError(
+                f'Frontend build not found at {index_html}. Run `python scripts/build_frontend.py`.'
+            )
+        assets_dir = static_root / 'assets'
+        if assets_dir.is_dir():
+            app.mount('/assets', StaticFiles(directory=assets_dir), name='frontend-assets')
+
+        @app.get('/', include_in_schema=False)
+        def _serve_index() -> FileResponse:
+            return FileResponse(index_html)
+
+        @app.get('/{asset_path:path}', include_in_schema=False)
+        def _serve_static_file(asset_path: str) -> FileResponse:
+            if asset_path == 'api' or asset_path.startswith('api/'):
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Not found')
+            candidate = (static_root / asset_path).resolve()
+            if candidate.is_relative_to(static_root) and candidate.is_file():
+                return FileResponse(candidate)
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Not found')
 
     return app

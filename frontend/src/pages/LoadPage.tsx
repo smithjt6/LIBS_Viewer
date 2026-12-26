@@ -13,6 +13,7 @@ import {
   type DatasetResponse,
   type SessionEntryInfo,
 } from '../api/client';
+import { isDesktopApp, pickFile, pickFolder } from '../api/desktop';
 import { DataTable } from '../components/DataTable';
 
 const MANIFEST_EXTENSIONS = ['.csv', '.xlsx', '.xlsm'];
@@ -53,6 +54,29 @@ export function LoadPage({
 
   const isManifest = looksLikeManifest(path);
   const isTdmsFile = looksLikeTdms(path);
+  const desktopMode = isDesktopApp();
+
+  async function handleBrowseFile() {
+    setError(null);
+    try {
+      const picked = await pickFile();
+      if (picked) setPath(picked);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  async function handleBrowseFolder(target: 'path' | 'folder') {
+    setError(null);
+    try {
+      const picked = await pickFolder();
+      if (!picked) return;
+      if (target === 'path') setPath(picked);
+      else setFolder(picked);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }
 
   async function refreshDatasets() {
     try {
@@ -141,26 +165,58 @@ export function LoadPage({
       <form className="card" onSubmit={handleSubmit}>
         <div className="field">
           <label htmlFor="load-path">File, folder, or manifest path</label>
-          <input
-            id="load-path"
-            type="text"
-            value={path}
-            onChange={(e) => setPath(e.target.value)}
-            placeholder="e.g. data/end_to_end  or  C:\data\Ce\manifest.csv"
-          />
+          <div className="input-with-actions">
+            <input
+              id="load-path"
+              type="text"
+              value={path}
+              onChange={(e) => setPath(e.target.value)}
+              placeholder="e.g. data/end_to_end  or  C:\data\Ce\manifest.csv"
+            />
+            {desktopMode && (
+              <>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => void handleBrowseFile()}
+                >
+                  Browse file…
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => void handleBrowseFolder('path')}
+                >
+                  Browse folder…
+                </button>
+              </>
+            )}
+          </div>
         </div>
 
         <div className="field-row">
           <div className="field">
             <label htmlFor="load-folder">Data folder (manifests only)</label>
-            <input
-              id="load-folder"
-              type="text"
-              value={folder}
-              onChange={(e) => setFolder(e.target.value)}
-              disabled={!isManifest}
-              placeholder="Default: the manifest's folder"
-            />
+            <div className="input-with-actions">
+              <input
+                id="load-folder"
+                type="text"
+                value={folder}
+                onChange={(e) => setFolder(e.target.value)}
+                disabled={!isManifest}
+                placeholder="Default: the manifest's folder"
+              />
+              {desktopMode && (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  disabled={!isManifest}
+                  onClick={() => void handleBrowseFolder('folder')}
+                >
+                  Browse…
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="field">

@@ -2,11 +2,12 @@
 `libs-viewer` command line.
 
     libs-viewer analyze DIR    run a whole temperature study and write the tables
+    libs-viewer app            open the native desktop UI (pywebview + local FastAPI)
     libs-viewer paths          where libs_viewer keeps its files
     libs-viewer nist status    is the NIST database built, and how big is it
     libs-viewer nist build     build / top up the NIST database (user only, uses the network)
 
-`ui` and `mcp` subcommands arrive with roadmap phases 3 and 5.
+`mcp` subcommand arrives with roadmap phase 5.
 '''
 
 import argparse
@@ -49,6 +50,24 @@ def _cmd_analyze(args):
     if args.out:
         written = result.save(args.out)
         print(f'\nwrote {len(written)} files to {written[0].parent}')
+    return 0
+
+
+def _cmd_app(args):
+    try:
+        from .app.launcher import launch
+    except ImportError as e:
+        print(
+            f'error: desktop app dependencies missing ({e}). '
+            'Install with: pip install "libs_viewer[desktop]"',
+            file=sys.stderr,
+        )
+        return 2
+    try:
+        launch(port=args.port, static_dir=args.static_dir, debug=args.debug)
+    except (FileNotFoundError, RuntimeError, NotImplementedError) as e:
+        print(f'error: {e}', file=sys.stderr)
+        return 2
     return 0
 
 
@@ -101,6 +120,15 @@ def main(argv: list[str] | None = None) -> int:
     a.set_defaults(func=_cmd_analyze)
 
     sub.add_parser('paths', help='show where libs_viewer keeps its files').set_defaults(func=_cmd_paths)
+
+    app_cmd = sub.add_parser('app', help='open the native desktop app (pywebview + local API)')
+    app_cmd.add_argument('--port', type=int, default=None,
+                         help='loopback port (default: pick a free port automatically)')
+    app_cmd.add_argument('--static-dir', default=None,
+                         help='override built frontend directory (default: bundled app/static)')
+    app_cmd.add_argument('--debug', action='store_true',
+                         help='enable WebView2 DevTools inspector (F12)')
+    app_cmd.set_defaults(func=_cmd_app)
 
     nist = sub.add_parser('nist', help='NIST Handbook line database')
     nist_sub = nist.add_subparsers(dest='nist_command', required=True)

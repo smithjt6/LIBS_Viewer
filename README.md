@@ -1,28 +1,192 @@
-# LIBS Viewer
+<p align="center">
+  <img src="src/libs_viewer/app/assets/splash.png" alt="LIBS Viewer: Laser-Induced Breakdown Spectroscopy" width="640" />
+</p>
 
-Python tools for loading, processing and comparing LIBS (laser-induced breakdown spectroscopy)
-spectra from **Applied Spectra `.tdms` files**, with a local NIST atomic-line database for line
-identification. The core library will be used by people through a simple UI and by LLM clients
-through an MCP server, and the same pattern extended to ICP-MS (Agilent 7000).
+<h1 align="center">LIBS Viewer</h1>
 
-> Status: working library (installable package `libs_viewer`, pytest suite) used from
-> the notebooks in [examples/](examples/) (start with
-> [quick_study.ipynb](examples/quick_study.ipynb)), `libs-viewer analyze`, and an early
-> Streamlit UI in [src/ui/app.py](src/ui/app.py). No MCP server yet. See [Roadmap](#roadmap).
+<p align="center">
+  Load, process and compare laser-induced breakdown spectroscopy (LIBS) spectra,<br />
+  with a local NIST atomic-line database for line identification.
+</p>
 
----
+<p align="center">
+  <a href="https://github.com/smithjt6/LIBS_Viewer/actions/workflows/tests.yml"><img src="https://github.com/smithjt6/LIBS_Viewer/actions/workflows/tests.yml/badge.svg?branch=main" alt="Tests" /></a>
+  <img src="https://img.shields.io/badge/python-3.11%2B-blue" alt="Python 3.11+" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT" /></a>
+</p>
+
+LIBS Viewer turns a folder of raw **Applied Spectra `.tdms` files** into reproducible numbers and
+figures: continuum-corrected spectra, line areas, and area ratios across conditions. It is
+available as a Python library, a command-line tool and a desktop app, all running the same
+analysis code.
+
+## Features
+
+- **Data loading:** single files, folders or manifests, with accumulated and single-shot spectra
+  put on the same per-shot scale.
+- **Processing:** SNIP and airPLS continuum removal, saturation detection, and peak detection.
+- **Line identification:** automatic selection of clean emission lines from a local copy of the
+  NIST Handbook, checked for blending, saturation and interfering elements.
+- **Temperature-series studies:** line areas and ratios for a whole folder in one call, saved
+  with the settings that produced them.
+- **Read-only raw data:** `.tdms` files are never written to, moved or deleted.
+
+**Project status:** the library, CLI and desktop app work today. A Windows installer, full user
+guides, an MCP server for LLM clients, and ICP-MS (Agilent 7000) support are planned; see the
+[roadmap](#roadmap).
 
 ## Contents
 
-1. [Concept of operations (CONOPS)](#concept-of-operations-conops)
-2. [What works today](#what-works-today)
-3. [Reference workflow: temperature-series study](#reference-workflow-temperature-series-study)
-4. [Installation](#installation)
-5. [Package layout](#package-layout)
-6. [Roadmap](#roadmap)
-7. [NIST line database](#nist-line-database)
+- [Installation](#installation)
+- [Quick start](#quick-start)
+- [Desktop app](#desktop-app)
+- [NIST line database](#nist-line-database)
+- [Reference workflow: temperature-series study](#reference-workflow-temperature-series-study)
+- [Concept of operations (CONOPS)](#concept-of-operations-conops)
+- [API reference](#api-reference)
+- [Package layout](#package-layout)
+- [Development](#development)
+- [Roadmap](#roadmap)
+- [Contributing and contact](#contributing-and-contact)
+- [License](#license)
 
----
+## Installation
+
+Requires Python 3.11 or later. To install the library and the `libs-viewer` command from GitHub:
+
+```powershell
+pip install "git+https://github.com/smithjt6/LIBS_Viewer.git@v0.2.0"
+```
+
+Then build the NIST line database once (downloaded from NIST and stored locally):
+
+```powershell
+libs-viewer nist build
+libs-viewer nist status       # verify database path, size and row counts
+```
+
+You can also build it from the desktop app's **Settings** page. It is a separate step because
+pip cannot run code or ask questions while installing a package.
+
+The desktop app is newer than `v0.2.0` and currently runs from a clone; see
+[Desktop app](#desktop-app).
+
+## Quick start
+
+### Command line
+
+```powershell
+# Map files to samples with a file-name pattern
+libs-viewer analyze data/end_to_end `
+    --pattern "{element}/{sample}/*{temperature}*" `
+    --temperatures 300 350 400 `
+    --elements Ce Gd `
+    --out output/run1
+
+# Or with an explicit CSV / XLSX manifest
+libs-viewer analyze data/end_to_end --manifest examples/end_to_end_manifest.csv --out output/run1
+```
+
+### Python
+
+```python
+from libs_viewer.libs import LoadLIBSData, run_study
+from libs_viewer.libs.plotting import plot_study
+
+# Inspect a folder: one row of key settings per file
+print(LoadLIBSData("data/end_to_end", recursive=True).overview())
+
+# Run a whole temperature study, then save the tables and settings
+result = run_study("data/end_to_end", elements=["Ce", "Gd"],
+                   pattern="{element}/{sample}/*{temperature}*",
+                   temperatures=[300, 350, 400])
+result.save("output/run1")
+plot_study(result).savefig("output/run1/ratios.png")
+```
+
+Measurement data is not included in the repository, so replace `data/end_to_end` with your own
+folder. The notebooks in [examples/](examples/) go into more detail; start with
+[quick_study.ipynb](examples/quick_study.ipynb).
+
+## Desktop app
+
+The desktop app is a native window over a local-only server. Building it from a clone requires
+Node.js; people using the packaged `.exe` do not need it.
+
+```powershell
+pip install -e ".[desktop]"
+cd frontend
+npm install
+cd ..
+python scripts/build_frontend.py   # build the frontend and copy it into the package
+libs-viewer app                    # open the app (add --debug for DevTools)
+```
+
+To build a standalone Windows executable at `dist/LIBS_Viewer/LIBS_Viewer.exe`:
+
+```powershell
+pip install pyinstaller
+python scripts/build_exe.py        # add --zip for a portable archive
+```
+
+## NIST line database
+
+[nist/build.py](src/libs_viewer/nist/build.py) builds `nist_handbook.sqlite` from the
+[NIST Handbook of Basic Atomic Spectroscopic Data](https://physics.nist.gov/PhysRefData/Handbook/),
+Tables 1-7 for Z = 1-99. To limit the load on NIST's servers, it is built once and stored on
+disk. A prebuilt download may be offered in a future release.
+
+Building or rebuilding it is a **user-only** (tier 3) action. The database and the raw-page
+cache live in the per-user data folder (`%LOCALAPPDATA%\libs_viewer\` on Windows; set
+`LIBS_VIEWER_DATA` to use another folder; `libs-viewer paths` shows it). Analysis code opens the
+database read-only.
+
+```powershell
+libs-viewer nist build                         # full build, keeps raw pages for fast rebuilds
+libs-viewer nist build --elements Ce Gd --force  # re-parse some elements (from cache if present)
+libs-viewer nist build --no-cache              # don't read or keep raw pages
+libs-viewer nist status
+```
+
+With every page cached, a rebuild needs no network at all (robots.txt is only requested when
+a page has to be downloaded).
+
+| Table | Contents |
+|---|---|
+| `atomic_data` | Atomic number and weight, ground configuration / term / J / g, ionization energy (I, II) |
+| `strong_lines` | Strong lines with intensity and flags |
+| `persistent_lines` | Persistent lines with Aki, lower / upper level energies, configurations, terms, J, g |
+| `energy_levels` | Energy levels (I, II), including ionization limits |
+| `bibliographic_refs` | Citation for each reference code |
+
+**Wavelengths** (`wavelength_A`) are in **Å, exactly as published** (divide by 10 for nm).
+The Handbook uses vacuum wavelengths below 2000 Å and air above; each line's `medium` column
+says which, and `wavelength_air_A` gives the air value where defined.
+
+If the schema changes, delete `nist_handbook.sqlite` before rebuilding (tables are only created
+when missing).
+
+## Reference workflow: temperature-series study
+
+The first study this library was built around, and how each step maps to code.
+
+**Question:** how do LIBS line intensities of Ce and Gd samples change with sample
+temperature (300 → 350 → 400 °C), both overall and line by line?
+
+| # | Step | Code | Status |
+|---|---|---|---|
+| 1 | Put every spectrum on a per-shot scale (accumulated or single shots) | `per_shot_spectrum` | Done |
+| 2 | Estimate and subtract the plasma continuum (no background spectra exist per temperature) | `global_baseline` (SNIP / airPLS) | Done |
+| 3 | Total integrated area per temperature, ratio to 300 °C: overall intensity change | `total_area` → `ratio_tables(...)['R_direct'].loc['Total']` | Done |
+| 4 | Pick 3-4 strong, clean lines per element (e.g. Ce II 394.20 nm) | `select_lines` | Done |
+| 5 | Area of each line above a local straight baseline | `integrate_local_peak` | Done |
+| 6 | Line area at T ÷ same line at 300 °C: absolute change | `R_direct` | Done |
+| 7 | (Line ÷ total at T) ÷ (line ÷ total at 300 °C): which lines change *relative to the whole spectrum* | `R_rel` | Done |
+| 8 | One table per sample: rows = lines + total, columns = temperatures | `analyze_sample` + `ratio_tables` | Done |
+| 9 | Map files to sample / element / temperature from a manifest or file-name pattern | `study_plan` ([loading contract](#loading-contract)) | Done |
+| 10 | Grouped bar chart of key ratios across samples (one for Ce, one for Gd) | `plot_study` (line plots per sample) | Partial: bar chart planned |
+| 11 | Export tables and figures sized for slides | `StudyResult.save` (CSV + `settings.json` + `summary.txt`) | Partial: XLSX and slide-size figures planned |
+| 12 | One call that runs the whole study for a folder and records provenance | `run_study`, `libs-viewer analyze` | Done (provenance partial) |
 
 ## Concept of operations (CONOPS)
 
@@ -41,8 +205,8 @@ so results don't depend on who (or what) pushed the buttons.
   files mixing both are handled). Spectra comparison across conditions (temperature,
   delay, energy, sample).
 - **Not in scope:** other LIBS vendors' formats. The loader is deliberately format-specific
-  and validates the layout instead of guessing. It is possible to adjust the data loading
-  logic in the future for other formats, as long as the input matches the post-loaded tdms inputs.
+  and validates the layout instead of guessing. Other formats could be
+  supported later by a loader that produces the same in-memory structure.
 - **Later:** ICP-MS (Agilent 7000), then electrochemistry / corrosion tools, built on the same
   shared core (results + provenance, plotting style, tool registry).
 
@@ -50,8 +214,8 @@ so results don't depend on who (or what) pushed the buttons.
 
 | Actor | Interface | Can do |
 |---|---|---|
-| **Researcher** (lab user) | Simple UI (Streamlit), Python / notebook | Everything, including the user-only tools below |
-| **LLM assistant** (Claude, Gemini, ChatGPT, or any MCP client) | MCP server | Read data, look up lines, run analyses, make figures and tables, inside the data folder it is given |
+| **Researcher** (lab user) | Native desktop app (`libs-viewer app` / `.exe`), CLI (`libs-viewer`), Python / notebook | Everything, including the user-only tools below |
+| **LLM assistant** (Claude, Gemini, ChatGPT, or any MCP client) | MCP server *(planned)* | Read data, look up lines, run analyses, make figures and tables, inside the data folder it is given |
 | **Reader** (colleague, advisor, reviewer) | Exported tables / figures / slides | Read results and their recorded settings |
 
 ### Operating principles
@@ -139,12 +303,13 @@ opens the database read-only.
                                built/managed by user only
 ```
 
----
-
-## What works today
+## API reference
 
 Everything below except plotting is importable from `libs_viewer.libs`
 (e.g. `from libs_viewer.libs import LoadLIBSData, analyze_sample`).
+
+<details>
+<summary>Show all functions and classes</summary>
 
 | Area | Function / class | Module | Notes |
 |---|---|---|---|
@@ -167,163 +332,98 @@ Everything below except plotting is importable from `libs_viewer.libs`
 | Peaks in a spectrum | `detect_peaks(wl, y, min_prominence, exclude)` | [metrics.py](src/libs_viewer/libs/metrics.py) | One row per peak; the same test `select_lines` uses |
 | Line database | `libs-viewer nist build` | [build.py](src/libs_viewer/nist/build.py) | User only. See [NIST line database](#nist-line-database) |
 
----
-
-## Reference workflow: temperature-series study
-
-The study this library is built around first, and how each step maps to code.
-
-**Question:** how do LIBS line intensities of Ce and Gd samples change with sample
-temperature (300 → 350 → 400 °C), both overall and line by line?
-
-| # | Step | Code | Status |
-|---|---|---|---|
-| 1 | Put every spectrum on a per-shot scale (accumulated or single shots) | `per_shot_spectrum` | ✅ |
-| 2 | Estimate and subtract the plasma continuum (no background spectra exist per temperature) | `global_baseline` (SNIP / airPLS) | ✅ |
-| 3 | Total integrated area per temperature, ratio to 300 °C: overall intensity change | `total_area` → `ratio_tables(...)['R_direct'].loc['Total']` | ✅ |
-| 4 | Pick 3-4 strong, clean lines per element (e.g. Ce II 394.20 nm) | `select_lines` | ✅ |
-| 5 | Area of each line above a local straight baseline | `integrate_local_peak` | ✅ |
-| 6 | Line area at T ÷ same line at 300 °C: absolute change | `R_direct` | ✅ |
-| 7 | (Line ÷ total at T) ÷ (line ÷ total at 300 °C): which lines change *relative to the whole spectrum* | `R_rel` | ✅ |
-| 8 | One table per sample: rows = lines + total, columns = temperatures | `analyze_sample` + `ratio_tables` | ✅ |
-| 9 | Map files to sample / element / temperature from a manifest or file-name pattern | `study_plan` ([loading contract](#loading-contract)) | ✅ |
-| 10 | Grouped bar chart of key ratios across samples (one for Ce, one for Gd) | `plot_study` (line plots per sample) | 🟡 bar chart planned |
-| 11 | Export tables and figures sized for slides | `StudyResult.save` (CSV + `settings.json` + `summary.txt`) | 🟡 XLSX and slide-size figures planned |
-| 12 | One call that runs the whole study for a folder and records provenance | `run_study`, `libs-viewer analyze` | ✅ (provenance partial, see Phase 1) |
-
----
-
-## Installation
-
-Python 3.11+. To install directly from GitHub into your Python environment:
-
-```powershell
-pip install "git+https://github.com/smithjt6/LIBS_Viewer.git@v0.2.0"
-```
-
-Installing from GitHub installs only the `libs_viewer` library and `libs-viewer` CLI. The
-Streamlit UI ([src/ui/app.py](src/ui/app.py)) currently only runs from a local clone of the
-repository.
-
-For local development or to run the Streamlit UI from a clone (e.g., in your `libs_viewer`
-conda env):
-
-```powershell
-pip install -e .              # library + `libs-viewer` command
-pip install -e ".[dev]"       # + pytest
-pip install -e ".[ui]"        # + Streamlit UI (`streamlit run src/ui/app.py`)
-pip install -e ".[mcp]"       # + MCP server (planned)
-pip install -e ".[all]"
-```
-
-Then build the NIST database once:
-
-```powershell
-libs-viewer paths             # shows where the database and page cache live
-libs-viewer nist build        # tier 3: downloads Tables 1-7 politely, keeps a page cache
-libs-viewer nist status       # row counts
-python -m pytest              # test suite (synthetic .tdms files + real NIST pages, no network)
-```
-
-Once the UI exists, its first launch will also offer to build the database if it is missing.
-
-*Why not build it during `pip install`?* pip has no post-install step: wheels can't run code
-when installed, and pip is non-interactive, so there is no way to ask "build the NIST database?"
-at install time. The equivalent is a one-time setup command, plus the UI checking on first launch.
-A prebuilt database download is another option for later.
-
----
+</details>
 
 ## Package layout
 
-One installable package. Nothing in `core`, `nist` or the analysis modules of `libs` imports
-matplotlib, Streamlit or MCP. Entries marked *(planned)* don't exist yet.
+One installable package. Nothing in `core`, `nist`, or the analysis modules of `libs` imports
+`matplotlib`, `streamlit`, `fastapi`, `webview`, or `mcp` (enforced by tests). Entries marked
+*(planned)* don't exist yet.
+
+<details>
+<summary>Show the directory tree</summary>
 
 ```
-pyproject.toml          package metadata, extras [dev] [ui] [mcp] [all], console script `libs-viewer`
+pyproject.toml          package metadata, extras [api] [desktop] [dev] [ui] [mcp] [all], `libs-viewer` CLI
 src/libs_viewer/
   core/                 shared by LIBS, ICP-MS, ...
     paths.py            per-user data folder (NIST database + page cache)
-    results.py          (planned) Result objects: data + provenance record
-    tools.py            (planned) tool registry (name, tier, schema, function)
-    style.py            (planned) figure style
+    session.py          bounded in-memory SessionStore for API & desktop sessions
+    jobs.py             background JobRunner with progress streaming & cancellation
+    tools.py            typed tool registry (tiers 0-2 for MCP/API; tier 3 stays UI/CLI only)
   nist/
-    build.py            database builder (formerly scraper.py), tier 3
-    query.py            read-only line lookups, database status
+    build.py            NIST Handbook database builder (tier 3)
+    query.py            read-only line & atomic-data lookups, database status
   libs/
-    loading.py          LIBSFile (spectra + one row per stored spectrum), LoadLIBSData, overview
+    loading.py          LIBSFile (spectra + acquisitions), LoadLIBSData, overview
     plan.py             read_manifest, study_plan (manifest / pattern), file-name parsing
     processing.py       per-shot scaling, location spectra, saturation mask, baseline correction
-    metrics.py          total area, peak bounds, local-baseline line area
+    metrics.py          total area, peak bounds, local-baseline line area, peak detection
     lines.py            line selection and interferent checks (uses nist.query)
     analysis.py         analyze_sample, ratio tables
+    recipe.py           versioned Pydantic LIBSRecipe schema (shared by UI, API, and settings.json)
+    inspect.py          library spectrum selection, peak-preserving minmax thinning, file summary
     study.py            run_study / StudyResult: the whole temperature study in one call
-    plotting.py         plot_spectrum, plot_baseline, plot_study; (planned) overlays
+    plotting.py         plot_spectrum, plot_baseline, plot_study (matplotlib)
     benchmarks.py       (planned) baseline-method comparison, tier 3
-  icpms/                (planned) same layering
-  ui/                   (planned) Streamlit app (all tiers, incl. NIST management)
+  api/                  local-only FastAPI app (strict Host guard, X-Session-Token, binary Float32 frames)
+  app/                  native pywebview desktop launcher, bundled icons/splash, staged frontend static/
+  icpms/                (planned) Agilent 7000 loader & analysis on the same core
   mcp/                  (planned) MCP server over core/tools.py (tiers 0-2 only)
-  cli.py                `libs-viewer paths | nist build | nist status`
-src/ui/                 Streamlit UI prototype (runs from a local clone: `streamlit run src/ui/app.py`)
+  cli.py                `libs-viewer analyze | app | paths | nist build | nist status`
+frontend/               Vite + React + TypeScript + Plotly.js (scattergl) desktop UI source
+packaging/              PyInstaller entrypoint (`desktop_entry.py`) & spec (`libs_viewer.spec`)
+scripts/                build_frontend.py, build_exe.py, dev_api.py, export_openapi.py, profile_pipeline.py
+src/ui/                 legacy Streamlit prototype (`streamlit run src/ui/app.py`, retiring in Chunk 3.5)
 docs/plan/              architecture plans and work-chunk roadmap (API, TypeScript UI, NIST ASD, MCP, ICP-MS)
-tests/                  pytest; synthetic .tdms files, real NIST pages in tests/fixtures/nist
+tests/                  pytest; synthetic .tdms files, real NIST pages in tests/fixtures/nist, API & app tests
 examples/               notebooks: quick_study, loading_data, end_to_end_temp_study (data/ is not in git);
                         end_to_end_manifest.csv, an example manifest for data/end_to_end
 ```
 
----
+</details>
+
+## Development
+
+Install from a clone in editable mode with the extras you need:
+
+| Command | Adds |
+|---|---|
+| `pip install -e .` | Core library and `libs-viewer` CLI |
+| `pip install -e ".[api]"` | Local FastAPI server (`libs_viewer.api`) |
+| `pip install -e ".[desktop]"` | Native desktop window (`libs-viewer app`); includes `api` |
+| `pip install -e ".[dev]"` | pytest, httpx2, py-spy |
+| `pip install -e ".[ui]"` | Legacy Streamlit UI (`streamlit run src/ui/app.py`), to be retired |
+| `pip install -e ".[mcp]"` | Dependencies for the planned MCP server |
+| `pip install -e ".[all]"` | Everything above |
+
+Run the tests:
+
+```powershell
+python -m pytest              # library, API, NIST and desktop tests (no network)
+cd frontend
+npm test                      # frontend unit tests
+```
 
 ## Roadmap
 
-The active architecture plan and commit-sized roadmap live in [docs/plan/](docs/plan/):
+Planned work includes a Windows installer (targeted for `v0.3.0`), LIBS and ICP-MS user guides
+(also shown as in-app help), the NIST Atomic Spectra Database (ASD), the MCP server, and ICP-MS
+support. Details are in [docs/plan/](docs/plan/):
 
-- [docs/plan/PLAN_API_TS_ASD.md](docs/plan/PLAN_API_TS_ASD.md) — local FastAPI + TypeScript desktop UI (`pywebview`), NIST ASD on-disk database, MCP server, chunked documentation, and ICP-MS expansion.
-- [docs/plan/WORK_CHUNKS.md](docs/plan/WORK_CHUNKS.md) — ordered, commit-sized implementation checklist across each phase.
+- [PLAN_API_TS_ASD.md](docs/plan/PLAN_API_TS_ASD.md): architecture plan.
+- [WORK_CHUNKS.md](docs/plan/WORK_CHUNKS.md): ordered implementation checklist.
 
----
+Released changes are listed in the [changelog](CHANGELOG.md).
 
-## NIST line database
+## Contributing and contact
 
-[nist/build.py](src/libs_viewer/nist/build.py) builds `nist_handbook.sqlite` from the
-[NIST Handbook of Basic Atomic Spectroscopic Data](https://physics.nist.gov/PhysRefData/Handbook/),
-Tables 1-7 for Z = 1-99. This will be released in a future update or potentially a download link.
-We want to be friendly to NIST servers so the DB is built once and stored on disk.
+Bug reports and feature requests are welcome through
+[GitHub Issues](https://github.com/smithjt6/LIBS_Viewer/issues), and code contributions through
+pull requests.
 
-Building or rebuilding it is a **user-only** (tier 3) action. The database and the raw-page
-cache live in the per-user data folder (`%LOCALAPPDATA%\libs_viewer\` on Windows; set
-`LIBS_VIEWER_DATA` to use another folder; `libs-viewer paths` shows it). The UI's settings page
-will manage them too. Analysis code opens the database read-only.
+**Author:** John Smith, University of Utah
 
-```powershell
-libs-viewer nist build                         # full build, keeps raw pages for fast rebuilds
-libs-viewer nist build --elements Ce Gd --force  # re-parse some elements (from cache if present)
-libs-viewer nist build --no-cache              # don't read or keep raw pages
-libs-viewer nist status
-```
+## License
 
-With every page cached, a rebuild needs no network at all (robots.txt is only requested when
-a page has to be downloaded).
-
-| Table | Contents |
-|---|---|
-| `atomic_data` | Atomic number and weight, ground configuration / term / J / g, ionization energy (I, II) |
-| `strong_lines` | Strong lines with intensity and flags |
-| `persistent_lines` | Persistent lines with Aki, lower / upper level energies, configurations, terms, J, g |
-| `energy_levels` | Energy levels (I, II), including ionization limits |
-| `bibliographic_refs` | Citation for each reference code |
-
-**Wavelengths** (`wavelength_A`) are in **Å, exactly as published** (divide by 10 for nm).
-The Handbook uses vacuum wavelengths below 2000 Å and air above; each line's `medium` column
-says which, and `wavelength_air_A` gives the air value where defined.
-
-If the schema changes, delete `nist_handbook.sqlite` before rebuilding (tables are only created
-when missing).
-
----
-
-## Contact Information
-
-If you encounter a bug or have a feature you would like to add, please leave an issue or make a pull request
-
-Author: John Smith
-Affiliation: University of Utah
+Released under the [MIT License](LICENSE).

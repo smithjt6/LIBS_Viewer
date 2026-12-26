@@ -204,6 +204,17 @@ code {
   flex-wrap: wrap;
 }
 
+.input-with-actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: stretch;
+}
+
+.input-with-actions input[type='text'] {
+  flex: 1;
+  min-width: 0;
+}
+
 .form-actions {
   display: flex;
   align-items: center;

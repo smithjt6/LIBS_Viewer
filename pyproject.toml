@@ -36,8 +36,9 @@ dev = [
     "httpx2>=2.0",         # Starlette TestClient backend (httpx is deprecated in Starlette 1.10+)
     "py-spy>=0.3",         # sampling profiler for scripts/profile_pipeline.py
 ]
-all = ["libs_viewer[ui,api,mcp,dev]"]
+all = ["libs_viewer[ui,api,desktop,mcp,dev]"]
 api = ["fastapi>=0.115", "uvicorn>=0.30"]
+desktop = ["libs_viewer[api]", "pywebview>=5.0"]
 
 [project.urls]
 Homepage = "https://github.com/smithjt6/LIBS_Viewer"
@@ -53,6 +54,9 @@ version = { attr = "libs_viewer.__version__" }
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["libs_viewer*"]
+
+[tool.setuptools.package-data]
+libs_viewer = ["app/static/*", "app/static/assets/*", "app/assets/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -120,23 +120,34 @@ mapped to the 5 overarching phases.
     18-column Periodic Table + NIST atomic data & strong-line browser.
   - *Done when*: Every item in the Parity Checklist (`PLAN_API_TS_ASD.md` §7) passes.
 
-- [ ] **Chunk 3.4 — `pywebview` desktop launcher & bundled frontend assets**
+- [x] **Chunk 3.4 — `pywebview` desktop launcher, bundled frontend, custom icon & `.exe` spike**
   - Add `libs-viewer app` CLI entrypoint spawning FastAPI on `127.0.0.1:<free_port>`, injecting
     `X-Session-Token`, and opening a native Windows WebView2 window with native file/folder dialogs.
   - Bundle built `frontend/dist` inside `libs_viewer` so `pip install` never requires Node.
-  - **PyInstaller spike (throwaway)**: try freezing the launcher as soon as it opens a window, to
-    catch hidden-import / data-file problems early (`pywebview`, `scipy`, `pybaselines`, `npTDMS`,
-    the bundled `frontend/dist`) instead of finding them in Chunk 3.5.
-  - *Done when*: `libs-viewer app` runs end-to-end as a native desktop window, and the spike build
-    starts on the dev machine (or its blockers are written down for 3.5).
+  - Custom app icon (`icon.ico` / `icon.png` / favicons), frameless dark PyInstaller splash screen
+    (`splash.png` + live `pyi_splash` startup status), and working `packaging/libs_viewer.spec` +
+    `scripts/build_exe.py` producing `dist/LIBS_Viewer/LIBS_Viewer.exe` (resolved Conda `Library\bin`
+    DLL precedence and Tcl braced font quoting).
+  - *Done when*: `libs-viewer app` and the frozen `LIBS_Viewer.exe` both launch cleanly end-to-end.
 
-- [ ] **Chunk 3.5 — Clickable Windows `.exe` build & retire Streamlit**
-  - Add PyInstaller build spec + Windows GitHub Actions artifact creating a clickable desktop
-    launcher `.exe` / portable folder (verifying `freeze_support()`, WebView2, and `%LOCALAPPDATA%`
-    NIST DB paths).
+- [ ] **Chunk 3.5 — UI/UX Polish Pass, Windows Installer (`Setup.exe`), GitHub Actions CI & Retire Streamlit**
+  - Complete the **Discovered UI Bugs & Polish Backlog** below (maximized launch + 1440p scaling,
+    full-width plots, Plotly double-click reset, visual/layout polish, line-selection transparency).
+  - Build a clickable **Windows Installer (`LIBS_Viewer-Setup.exe`)** using Inno Setup so end users
+    download one installer from GitHub Releases and choose install folder, Desktop/Start Menu
+    shortcuts, and optional components (per-user install, no admin privileges required).
+  - Add a Windows GitHub Actions workflow building both the portable `.zip` and `LIBS_Viewer-Setup.exe`
+    artifacts (verifying `freeze_support()`, WebView2, and `%LOCALAPPDATA%` NIST DB paths).
   - After lab smoke test confirms full parity, retire `src/ui/`.
-  - *Done when*: A fresh Windows machine without conda/Node can double-click the `.exe` and run a
-    complete LIBS study.
+  - *Done when*: A fresh Windows machine without conda/Node can download `LIBS_Viewer-Setup.exe` from
+    GitHub, install with their chosen options, launch maximized, and run a complete LIBS study.
+
+### Discovered UI Bugs & Polish Backlog (fix in Chunk 3.5 before retiring Streamlit / `v0.3.0`)
+- [ ] **Launch maximized by default + 1440p / HiDPI scaling polish** (`webview.create_window(..., maximized=True)` in `launcher.py`, plus responsive typography/spacing & overall visual elevation so the app feels crisp and spacious on 1440p/4K monitors).
+- [ ] **Plotly double-click does not reset/autoscale the graph** (`SpectrumPlot.tsx` / `RatioPlot.tsx` — check explicit `xaxis.range` + `uirevision` interaction so double-clicking cleanly resets to full range / autoscale).
+- [ ] **Full-width / responsive plots & layout** (remove narrow max-width cap on plot pages so spectra & study figures expand smoothly across widescreen / fullscreen monitors).
+- [ ] **Inspect & Study UI/UX clarity pass** (reorganize controls, sidebar/panel density, baseline & NIST overlay workflow so the spectrum stays front-and-center and the Inspect -> Study flow is intuitive).
+- [ ] **Transparent line detection & selection explanations** (clearly show *which* emission lines were chosen, *which* were rejected/skipped, and *why* — interferents, saturation, low SNR, or out-of-range — and support weighting/ranking by NIST transition probabilities $A_{ki}$ / Boltzmann expected strength once ASD lands).
 
 ---
 
@@ -170,10 +181,12 @@ mapped to the 5 overarching phases.
 ## Phase 5 — Refactor Pass, Version Tag (`v0.3.0`), Rename Check & Next Milestones
 *Branch: `main`*
 
-- [ ] **Chunk 5.1 — Codebase consolidation & structure refactor**
+- [ ] **Chunk 5.1 — Codebase consolidation & structure refactor** *(sub-branch `refactor/cleanup` off `feats`)*
   - Review module boundaries across `core/`, `libs/`, `nist/`, `api/`, and `frontend/` to clean up
     scattered helpers, tighten public exports (`__init__.py`), remove dead code, and make imports
     and responsibilities consistent before locking in `v0.3.0` and MCP.
+  - Keep frontend CSS tokens/theming clean and modular so ICP-MS styling can be customized hands-on
+    on its own theme/tab once the ICP-MS section lands.
   - *Done when*: Module layout is cohesive, no circular/boundary-violating imports exist, and the
     full test suite + frontend build stay green.
 
@@ -193,9 +206,12 @@ mapped to the 5 overarching phases.
        Building it is Tier 3: reuse the Chunk 2.2 job runner and the existing `/api/nist/build`
        route (e.g. a `source=asd` option) and `libs-viewer nist build`, rather than adding a second
        build path. Not exposed to MCP.
-    3. **Baseline Benchmark** (synthetic + real sweep; old README roadmap Phase 4)
-    4. **ICP-MS (Agilent 7000)** (loader + analysis + UI tab; old README roadmap Phase 6)
-    5. **Optional Performance Audit — Rust / C Hotspots (Next Release)**: review accumulated timings
+    3. **Auto-peak finding & labeling / autorun study** (`scipy.signal.find_peaks` matched against
+       local NIST Handbook / ASD lines with wavelength tolerance + expected intensity ranking to
+       auto-identify unknown peaks and seed a Study).
+    4. **Baseline Benchmark** (synthetic + real sweep; old README roadmap Phase 4)
+    5. **ICP-MS (Agilent 7000)** (loader + analysis + UI tab; old README roadmap Phase 6)
+    6. **Optional Performance Audit — Rust / C Hotspots (Next Release)**: review accumulated timings
        from `scripts/profile_pipeline.py` (and `py-spy` / `--cprofile` on real `.tdms` workloads:
        file parsing, baseline fits, peak-window integration, `thin_minmax`, binary API encoding,
        `run_study` scatter) to see whether any Python-side bottlenecks would genuinely benefit from
