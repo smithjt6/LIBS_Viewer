@@ -159,6 +159,9 @@ export function RatioPlot({ study, logY }: RatioPlotProps) {
       yaxis: {
         title: { text: `ratio to ${refTemp} °C` },
         type: logY ? 'log' : 'linear',
+        autorange: true,
+        // A zoomed linear range is meaningless on a log axis (and vice versa), so drop it on toggle.
+        uirevision: `${samples.join('|')}|${logY}`,
         gridcolor: '#222c3a',
       },
       ...layoutAxes,
@@ -166,6 +169,7 @@ export function RatioPlot({ study, logY }: RatioPlotProps) {
 
     const config: Partial<Config> = {
       scrollZoom: true,
+      doubleClick: 'reset+autosize',
       responsive: true,
       displaylogo: false,
       modeBarButtonsToRemove: ['lasso2d', 'select2d'],

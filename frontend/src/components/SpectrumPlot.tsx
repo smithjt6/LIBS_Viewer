@@ -24,6 +24,7 @@ interface SpectrumPlotProps {
   showBaseline: boolean;
   logScale: boolean;
   wlBounds: [number, number] | null;
+  baselineMode?: 'split'| 'corrected'; // 'split' for separate baseline and corrected plots, 'corrected' for a single corrected plot
   markedLines: Record<string, NISTLineRecord[]>;
   /** Keeps user zoom/pan across control tweaks until this key changes (new file or bounds). */
   uirevision: string;
@@ -54,11 +55,9 @@ function computeYRange(arrays: Float32Array[], log: boolean): [number, number] |
   if (log) {
     const lo = Math.log10(min);
     const hi = Math.log10(max);
-    const pad = 0.05 * Math.max(hi - lo, 0.1);
-    return [lo - pad, hi + pad];
+    return [lo, hi];
   }
-  const pad = 0.05 * (max - min || 1.0);
-  return [min - pad, max + pad];
+  return [min, max];
 }
 
 export function SpectrumPlot({
@@ -69,8 +68,12 @@ export function SpectrumPlot({
   wlBounds,
   markedLines,
   uirevision,
+  baselineMode = 'split',
 }: SpectrumPlotProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  // Also set on the container: Plotly drops `layout.height` when it resizes and measures the element.
+  const isSplit = showBaseline && baselineFrame !== null && baselineMode === 'split';
+  const plotHeight = isSplit ? 740 : 620;
 
   useEffect(() => {
     const el = containerRef.current;
@@ -81,14 +84,49 @@ export function SpectrumPlot({
     const wlVis = wl.subarray(loIdx, hiIdx);
     const seriesNames = header.series_names;
     const single = seriesNames.length === 1;
-    const hasBaselinePanel = showBaseline && baselineFrame !== null;
+
+    const hasBaselineData = showBaseline && baselineFrame !== null;
+    const correctedOnly = hasBaselineData && baselineMode === 'corrected';
+    const hasSplitPanel = hasBaselineData && baselineMode === 'split';
 
     const traces: Data[] = [];
     const topVals: Float32Array[] = [];
     const bottomVals: Float32Array[] = [];
 
-    seriesNames.forEach((name, i) => {
+        seriesNames.forEach((name, i) => {
       const color = single ? SPECTRUM_COLOR : SERIES_COLORS[i % SERIES_COLORS.length];
+
+      // ── Path 1: Corrected-only mode (full-size single plot on x / y) ──
+      if (correctedOnly && baselineFrame) {
+        const bWl = baselineFrame.wl;
+        const [bLo, bHi] = sliceBounds(bWl, wlBounds);
+        // `.subarray(lo, hi)` is like Python slice `arr[lo:hi]` (zero-copy view on a Float32Array)
+        const bWlVis = bWl.subarray(bLo, bHi);
+        // Backticks `` `corrected:${name}` `` are like Python f-strings `f"corrected:{name}"`
+        const cArr = baselineFrame.series[`corrected:${name}`];
+
+        if (cArr) {
+          const cVis = cArr.subarray(bLo, bHi);
+          // Push into `topVals` so `topRange` (and the NIST markers) match the corrected y-range
+          topVals.push(cVis);
+          traces.push({
+            type: 'scattergl',
+            mode: 'lines',
+            x: bWlVis,
+            y: cVis,
+            name: `${name} corrected`,
+            line: { color: single ? CORRECTED_COLOR : color, width: 1 },
+            hovertemplate: '%{x:.3f} nm<br>%{y:.3g} counts<extra></extra>',
+            xaxis: 'x',
+            yaxis: 'y',
+          });
+        }
+        // In `.forEach(...)`, `return` acts like `continue` in a Python `for` loop —
+        // it skips Path 2 for this `name` and moves on to the next series.
+        return;
+      }
+
+      // ── Path 2: Raw spectrum (plus dashed baseline + bottom corrected panel if `hasSplitPanel`) ──
       const yVis = series[name].subarray(loIdx, hiIdx);
       topVals.push(yVis);
 
@@ -97,14 +135,14 @@ export function SpectrumPlot({
         mode: 'lines',
         x: wlVis,
         y: yVis,
-        name: hasBaselinePanel ? `${name} spectrum` : name,
+        name: hasSplitPanel ? `${name} spectrum` : name,
         line: { color, width: 1 },
         hovertemplate: '%{x:.3f} nm<br>%{y:.3g} counts<extra></extra>',
         xaxis: 'x',
         yaxis: 'y',
       });
 
-      if (hasBaselinePanel && baselineFrame) {
+      if (hasSplitPanel && baselineFrame) {
         const bWl = baselineFrame.wl;
         const [bLo, bHi] = sliceBounds(bWl, wlBounds);
         const bWlVis = bWl.subarray(bLo, bHi);
@@ -141,10 +179,11 @@ export function SpectrumPlot({
             xaxis: 'x2',
             yaxis: 'y2',
           });
-        }
       }
+    }
     });
 
+    // Only sets the height of the NIST markers; the axes autorange over the cropped data.
     const topRange = computeYRange(topVals, logScale);
     const bottomRange = computeYRange(bottomVals, false);
 
@@ -162,13 +201,21 @@ export function SpectrumPlot({
         const color = LINE_COLORS[k % LINE_COLORS.length];
         const segX: (number | null)[] = [];
         const segY: (number | null)[] = [];
+        const botSegY: (number | null)[] = [];
         const labelX: number[] = [];
         const labels: string[] = [];
 
         for (const line of lines) {
+          // An out-of-view marker would stretch the autoranged x-axis.
+          if (wlBounds && (line.wavelength_nm < wlBounds[0] || line.wavelength_nm > wlBounds[1])) {
+            continue;
+          }
           const stage = line.species.split(' ').at(-1) ?? '';
           segX.push(line.wavelength_nm, line.wavelength_nm, null);
           segY.push(yLo, yHi, null);
+          if (bottomRange) {
+          botSegY.push(bottomRange[0], bottomRange[1], null);
+          }
           labelX.push(line.wavelength_nm);
           labels.push(`${element} ${stage} ${line.wavelength_nm.toFixed(2)}`);
         }
@@ -203,6 +250,23 @@ export function SpectrumPlot({
           xaxis: 'x',
           yaxis: 'y',
         });
+
+        if (hasSplitPanel && bottomRange) {
+          traces.push({
+            type: 'scattergl',
+            mode: 'lines',
+            x: segX,
+            y: botSegY,
+            name: `${element} lines`,
+            line: { color, width: 1, dash: 'dot' },
+            opacity: 0.7,
+            hoverinfo: 'skip',
+            showlegend: false,
+            legendgroup: `nist_${element}`,
+            xaxis: 'x2',
+            yaxis: 'y2',
+          });
+        }
       });
     }
 
@@ -212,8 +276,9 @@ export function SpectrumPlot({
       if (wlBounds && (hi < wlBounds[0] || lo > wlBounds[1])) continue;
       shapes.push({
         type: 'rect',
-        x0: lo,
-        x1: hi,
+        // Clipped so a band crossing the crop edge doesn't stretch the autoranged x-axis.
+        x0: wlBounds ? Math.max(lo, wlBounds[0]) : lo,
+        x1: wlBounds ? Math.min(hi, wlBounds[1]) : hi,
         xref: 'x',
         yref: 'paper',
         y0: 0,
@@ -225,7 +290,7 @@ export function SpectrumPlot({
     }
 
     const layout: Partial<Layout> = {
-      height: hasBaselinePanel ? 640 : 520,
+      height: plotHeight,
       paper_bgcolor: '#171e29',
       plot_bgcolor: '#0f141b',
       font: { color: '#e6edf5', size: 12 },
@@ -236,31 +301,33 @@ export function SpectrumPlot({
       legend: { orientation: 'h', y: 1.06, x: 1, xanchor: 'right' },
       shapes,
       xaxis: {
-        title: hasBaselinePanel ? undefined : { text: 'Wavelength (nm)' },
-        showticklabels: !hasBaselinePanel,
-        range: wlBounds ? [wlBounds[0], wlBounds[1]] : undefined,
+        title: hasSplitPanel ? undefined : { text: 'Wavelength (nm)' },
+        showticklabels: !hasSplitPanel,
+        autorange: true,
         gridcolor: '#222c3a',
-        matches: hasBaselinePanel ? 'x2' : undefined,
+        matches: hasSplitPanel ? 'x2' : undefined,
       },
       yaxis: {
-        title: { text: 'Intensity (counts)' },
+        title: { text: correctedOnly ? 'Corrected intensity (counts)' : 'Intensity (counts)' },
+        domain: hasSplitPanel ? [0.54, 1.0] : [0, 1],
         type: logScale ? 'log' : 'linear',
-        range: topRange,
-        domain: hasBaselinePanel ? [0.38, 1.0] : [0, 1],
+        autorange: true,
+        // A zoomed linear range is meaningless on a log axis (and vice versa), so drop it on toggle.
+        uirevision: `${uirevision}|${logScale}|${correctedOnly}`,
         gridcolor: '#222c3a',
       },
-      ...(hasBaselinePanel
+      ...(hasSplitPanel
         ? {
             xaxis2: {
               title: { text: 'Wavelength (nm)' },
-              range: wlBounds ? [wlBounds[0], wlBounds[1]] : undefined,
+              autorange: true,
               anchor: 'y2',
               gridcolor: '#222c3a',
             },
             yaxis2: {
               title: { text: 'Corrected' },
-              range: bottomRange,
-              domain: [0.0, 0.3],
+              autorange: true,
+              domain: [0.0, 0.44],
               anchor: 'x2',
               gridcolor: '#222c3a',
             },
@@ -270,29 +337,25 @@ export function SpectrumPlot({
 
     const config: Partial<Config> = {
       scrollZoom: true,
+      doubleClick: 'reset+autosize',
       responsive: true,
       displaylogo: false,
       modeBarButtonsToRemove: ['lasso2d', 'select2d'],
     };
 
     void Plotly.react(el, traces, layout, config);
-  }, [spectrumFrame, baselineFrame, showBaseline, logScale, wlBounds, markedLines, uirevision]);
+  }, [spectrumFrame, baselineFrame, showBaseline, baselineMode, logScale, wlBounds, markedLines, uirevision, plotHeight]);
 
-  // Keep Plotly sized smoothly on container resizes, and clean up WebGL context on unmount.
+  // Release Plotly's WebGL context and listeners when the container goes away. The container only
+  // exists once a frame has loaded. Resizing is handled by Plotly itself (`responsive: true`).
+  const hasFrame = spectrumFrame !== null;
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => {
-      if (el.offsetWidth > 0) {
-        void Plotly.Plots.resize(el);
-      }
-    });
-    ro.observe(el);
     return () => {
-      ro.disconnect();
       Plotly.purge(el);
     };
-  }, []);
+  }, [hasFrame]);
 
   if (!spectrumFrame) {
     return (
@@ -302,5 +365,5 @@ export function SpectrumPlot({
     );
   }
 
-  return <div ref={containerRef} className="plot-container" />;
+  return <div ref={containerRef} className="plot-container" style={{ height: plotHeight }} />;
 }

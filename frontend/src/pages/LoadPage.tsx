@@ -153,7 +153,7 @@ export function LoadPage({
   }
 
   return (
-    <div className="page">
+    <div className="page page-narrow">
       <header className="page-header">
         <h1>Load data</h1>
         <p className="muted">

@@ -233,6 +233,8 @@ def launch(
             min_size=(960, 640),
             background_color='#0f141b',
             text_select=True,
+            maximized=True,
+            shadow=False,
         )
         bridge._attach_window(window)
         if window is not None:

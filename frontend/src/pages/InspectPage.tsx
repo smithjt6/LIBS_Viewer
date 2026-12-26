@@ -77,6 +77,7 @@ export function InspectPage({
   const [paramsByMethod, setParamsByMethod] = useState<Record<string, Record<string, number>>>({});
   const [logScale, setLogScale] = useState<boolean>(true);
   const [showDetails, setShowDetails] = useState<boolean>(false);
+  const [baselineMode, setBaselineMode] = useState<'split' | 'corrected'>('split');
 
   // Wavelength crop (client-side display only; never alters the Study recipe)
   const [wlMinInput, setWlMinInput] = useState<number | null>(null);
@@ -320,120 +321,69 @@ export function InspectPage({
   const uirevision = `${dataset.dataset_id}|${selectedFile}|${wlBounds[0].toFixed(2)}-${wlBounds[1].toFixed(2)}`;
 
   return (
-    <div className="page">
-      <header className="page-header">
-        <h1>Inspect</h1>
-        <p className="muted">
-          {summary ? `${summary.summary} · ${summary.path ?? selectedFile}` : selectedFile}
-        </p>
-      </header>
-
-      {/* File picker & collapsible file summary */}
-      <section className="card">
-        <div className="field-row">
-          <div className="field">
-            <label htmlFor="inspect-file">File ({files.length} loaded)</label>
-            <select
-              id="inspect-file"
-              className="select-input"
-              value={selectedFile}
-              onChange={(e) => setSelectedFile(e.target.value)}
-            >
-              {files.map((f) => (
-                <option key={f} value={f}>
-                  {f}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="field-action">
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => setShowDetails((v) => !v)}
-              disabled={!summary}
-            >
-              {showDetails ? 'Hide parameters' : 'File parameters'}
-            </button>
-          </div>
+    <div className="workspace-grid">
+      {/* Persistent left control sidebar (top navigation ribbon stays untouched above) */}
+      <aside className="workspace-sidebar card">
+        {/* 1. File selector */}
+        <div className="sidebar-section">
+          <h3 className="sidebar-title">File ({files.length})</h3>
+          <select
+            id="inspect-file"
+            className="select-input"
+            aria-label="Active file"
+            value={selectedFile}
+            onChange={(e) => setSelectedFile(e.target.value)}
+          >
+            {files.map((f) => (
+              <option key={f} value={f}>
+                {f}
+              </option>
+            ))}
+          </select>
         </div>
 
-        {showDetails && summary && (
-          <div className="details-grid">
-            <div>
-              <strong>Storage:</strong> {summary.storage} ({summary.n_locations} locations,{' '}
-              {summary.n_spectra} spectra, {summary.n_pixels} px)
-            </div>
-            <div>
-              <strong>Saturation:</strong> {summary.n_saturated_spectra} saturated spectrum(a),{' '}
-              {summary.saturated_ranges_nm.length} range(s)
-            </div>
-            {summary.varying_params.length > 0 && (
-              <div className="alert alert-warn">
-                Varying settings across spectra: {summary.varying_params.join(', ')}
-              </div>
-            )}
-            <div className="param-chips">
-              {Object.entries(summary.params).map(([k, v]) => (
-                <span key={k} className="param-chip">
-                  <span className="muted">{k}:</span> {v ?? '—'}
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
-      </section>
-
-      {/* Draft manifest editor when dataset has no manifest */}
-      {!dataset.has_manifest && (
-        <DraftManifestEditor
-          datasetId={dataset.dataset_id}
-          rows={draftRows}
-          onChange={onDraftRowsChange}
-        />
-      )}
-
-      {/* Spectrum controls */}
-      <section className="card">
-        <div className="controls-row">
-          <div className="control-group">
-            <span className="control-label">View</span>
-            <div className="segmented">
-              {(
-                [
-                  ['mean', 'Mean'],
-                  ['locations', 'Locations'],
-                  ['single_shot', 'Single shot'],
-                ] as const
-              ).map(([val, label]) => (
-                <button
-                  key={val}
-                  type="button"
-                  className={`seg-btn ${view === val ? 'seg-btn-active' : ''}`}
-                  onClick={() => setView(val)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+        {/* 2. Spectrum view */}
+        <div className="sidebar-section">
+          <h3 className="sidebar-title">View</h3>
+          <div className="segmented segmented-full">
+            {(
+              [
+                ['mean', 'Mean'],
+                ['locations', 'Locations'],
+                ['single_shot', 'Single shot'],
+              ] as const
+            ).map(([val, label]) => (
+              <button
+                key={val}
+                type="button"
+                className={`seg-btn ${view === val ? 'seg-btn-active' : ''}`}
+                onClick={() => setView(val)}
+              >
+                {label}
+              </button>
+            ))}
           </div>
 
-          <div className="control-group">
-            <span className="control-label">Baseline</span>
-            <div className="segmented">
-              {baselines.map((m) => (
-                <button
-                  key={m.name}
-                  type="button"
-                  className={`seg-btn ${method === m.name ? 'seg-btn-active' : ''}`}
-                  onClick={() => setMethod(m.name)}
-                >
-                  {m.name}
-                </button>
-              ))}
+          {view === 'single_shot' && summary && summary.n_spectra > DEFAULT_MAX_SHOTS && (
+            <div className="field">
+              <label>
+                Max shots: <code>{maxShots}</code> / {summary.n_spectra}
+              </label>
+              <input
+                type="range"
+                min={1}
+                max={summary.n_spectra}
+                step={1}
+                value={Math.min(maxShots, summary.n_spectra)}
+                onChange={(e) => setMaxShots(Number(e.target.value))}
+              />
             </div>
-          </div>
+          )}
+        </div>
 
+        {/* 3. Baseline */}
+        <div className="sidebar-section">
+          <h3 className="sidebar-title">Baseline</h3>
           <label className="checkbox-label">
             <input
               type="checkbox"
@@ -443,24 +393,44 @@ export function InspectPage({
             Show baseline {fittingBaseline && <span className="muted">(fitting...)</span>}
           </label>
 
-          <label className="checkbox-label">
-            <input
-              type="checkbox"
-              checked={logScale}
-              onChange={(e) => setLogScale(e.target.checked)}
-            />
-            Log intensity
-          </label>
-        </div>
+          {showBaseline && (
+            <div className="segmented segmented-full">
+              <button
+                type="button"
+                className={`seg-btn ${baselineMode === 'split' ? 'seg-btn-active' : ''}`}
+                onClick={() => setBaselineMode('split')}
+              >
+                Raw + Corrected
+              </button>
+              <button
+                type="button"
+                className={`seg-btn ${baselineMode === 'corrected' ? 'seg-btn-active' : ''}`}
+                onClick={() => setBaselineMode('corrected')}
+              >
+                Corrected only
+              </button>
+            </div>
+          )}
 
-        {activeBaselineInfo?.description && (
-          <p className="muted">{activeBaselineInfo.description}</p>
-        )}
+          <div className="segmented segmented-full">
+            {baselines.map((m) => (
+              <button
+                key={m.name}
+                type="button"
+                className={`seg-btn ${method === m.name ? 'seg-btn-active' : ''}`}
+                onClick={() => setMethod(m.name)}
+              >
+                {m.name}
+              </button>
+            ))}
+          </div>
 
-        {/* Dynamic baseline parameter sliders from `/api/libs/baselines` */}
-        {activeBaselineInfo && activeBaselineInfo.params.length > 0 && (
-          <div className="field-row">
-            {activeBaselineInfo.params.map((p) => {
+          {activeBaselineInfo?.description && (
+            <p className="muted">{activeBaselineInfo.description}</p>
+          )}
+
+          {activeBaselineInfo &&
+            activeBaselineInfo.params.map((p) => {
               const current = activeParams[p.name] ?? p.default;
               if (p.options && p.options.length > 0) {
                 const idx = Math.max(0, p.options.indexOf(current));
@@ -498,162 +468,206 @@ export function InspectPage({
                 </div>
               );
             })}
-          </div>
-        )}
-
-        {/* Single-shot cap */}
-        {view === 'single_shot' && summary && summary.n_spectra > DEFAULT_MAX_SHOTS && (
-          <div className="field">
-            <label>
-              Max shots shown: <code>{maxShots}</code> (file has {summary.n_spectra}; peak-preserving
-              thinning active)
-            </label>
-            <input
-              type="range"
-              min={1}
-              max={summary.n_spectra}
-              step={1}
-              value={Math.min(maxShots, summary.n_spectra)}
-              onChange={(e) => setMaxShots(Number(e.target.value))}
-            />
-          </div>
-        )}
-
-        {/* Wavelength crop (client-side) */}
-        <div className="field-row">
-          <div className="field field-compact">
-            <label htmlFor="wl-min">Wavelength min (nm)</label>
-            <input
-              id="wl-min"
-              type="number"
-              step={1}
-              value={wlMinInput ?? fullWlRange[0]}
-              onChange={(e) => setWlMinInput(Number(e.target.value))}
-            />
-          </div>
-          <div className="field field-compact">
-            <label htmlFor="wl-max">Wavelength max (nm)</label>
-            <input
-              id="wl-max"
-              type="number"
-              step={1}
-              value={wlMaxInput ?? fullWlRange[1]}
-              onChange={(e) => setWlMaxInput(Number(e.target.value))}
-            />
-          </div>
-          <div className="field-action">
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => {
-                setWlMinInput(fullWlRange[0]);
-                setWlMaxInput(fullWlRange[1]);
-              }}
-            >
-              Reset range
-            </button>
-          </div>
         </div>
 
-        {/* Client-side NIST line overlays */}
-        <div className="nist-bar">
+        {/* 4. Wavelength crop (client-side) */}
+        <div className="sidebar-section">
+          <h3 className="sidebar-title">Wavelength range (nm)</h3>
+          <div className="sidebar-grid-2">
+            <div className="field">
+              <label htmlFor="wl-min">Min</label>
+              <input
+                id="wl-min"
+                type="number"
+                step={1}
+                value={wlMinInput ?? fullWlRange[0]}
+                onChange={(e) => setWlMinInput(Number(e.target.value))}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="wl-max">Max</label>
+              <input
+                id="wl-max"
+                type="number"
+                step={1}
+                value={wlMaxInput ?? fullWlRange[1]}
+                onChange={(e) => setWlMaxInput(Number(e.target.value))}
+              />
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => {
+              setWlMinInput(fullWlRange[0]);
+              setWlMaxInput(fullWlRange[1]);
+            }}
+          >
+            Reset range
+          </button>
+        </div>
+
+        {/* 5. Client-side NIST line overlays */}
+        <div className="sidebar-section">
+          <h3 className="sidebar-title">NIST overlays</h3>
           {nistUnavailable ? (
             <p className="muted">{nistUnavailable}</p>
           ) : (
             <>
-              <div className="controls-row">
-                <div className="field field-compact">
-                  <label htmlFor="nist-add">Mark NIST element</label>
-                  <select
-                    id="nist-add"
-                    className="select-input"
-                    value=""
-                    onChange={(e) => {
-                      if (e.target.value) toggleElement(e.target.value);
-                    }}
-                  >
-                    <option value="">+ Add element...</option>
-                    {nistElements
-                      .filter((el) => !pickedElements.includes(el))
-                      .map((el) => (
-                        <option key={el} value={el}>
-                          {el}
-                        </option>
-                      ))}
-                  </select>
-                </div>
-
-                {pickedElements.length > 0 && (
-                  <>
-                    <div className="control-group">
-                      <span className="control-label">Ion stages</span>
-                      <div className="segmented">
-                        {['I', 'II'].map((st) => (
-                          <button
-                            key={st}
-                            type="button"
-                            className={`seg-btn ${ionStages.includes(st) ? 'seg-btn-active' : ''}`}
-                            onClick={() => toggleStage(st)}
-                          >
-                            {st}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="field">
-                      <label>
-                        Strongest lines per element (full spectrum): <code>{linesPerElement}</code>
-                      </label>
-                      <input
-                        type="range"
-                        min={1}
-                        max={40}
-                        step={1}
-                        value={linesPerElement}
-                        onChange={(e) => setLinesPerElement(Number(e.target.value))}
-                      />
-                    </div>
-                  </>
-                )}
-              </div>
+              <select
+                id="nist-add"
+                className="select-input"
+                aria-label="Mark NIST element"
+                value=""
+                onChange={(e) => {
+                  if (e.target.value) toggleElement(e.target.value);
+                }}
+              >
+                <option value="">+ Add element...</option>
+                {nistElements
+                  .filter((el) => !pickedElements.includes(el))
+                  .map((el) => (
+                    <option key={el} value={el}>
+                      {el}
+                    </option>
+                  ))}
+              </select>
 
               {pickedElements.length > 0 && (
-                <div className="chip-row">
-                  {pickedElements.map((el) => (
-                    <button
-                      key={el}
-                      type="button"
-                      className="pill pill-active"
-                      onClick={() => toggleElement(el)}
-                      title="Click to remove"
-                    >
-                      {el} ({displayLines[el]?.length ?? 0}/{recipeLines[el]?.length ?? 0} in view) ×
-                    </button>
-                  ))}
-                  <span className="muted">Zooming does not change the Study recipe.</span>
-                </div>
+                <>
+                  <div className="field">
+                    <label>Ion stages</label>
+                    <div className="segmented segmented-full">
+                      {['I', 'II'].map((st) => (
+                        <button
+                          key={st}
+                          type="button"
+                          className={`seg-btn ${ionStages.includes(st) ? 'seg-btn-active' : ''}`}
+                          onClick={() => toggleStage(st)}
+                        >
+                          {st}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="field">
+                    <label>
+                      Lines / element (full range): <code>{linesPerElement}</code>
+                    </label>
+                    <input
+                      type="range"
+                      min={1}
+                      max={40}
+                      step={1}
+                      value={linesPerElement}
+                      onChange={(e) => setLinesPerElement(Number(e.target.value))}
+                    />
+                  </div>
+
+                  <div className="chip-row">
+                    {pickedElements.map((el) => (
+                      <button
+                        key={el}
+                        type="button"
+                        className="pill pill-active"
+                        onClick={() => toggleElement(el)}
+                        title="Click to remove"
+                      >
+                        {el} ({displayLines[el]?.length ?? 0}/{recipeLines[el]?.length ?? 0}) ×
+                      </button>
+                    ))}
+                  </div>
+                  <p className="muted">Zooming does not change the Study recipe.</p>
+                </>
               )}
             </>
           )}
         </div>
+      </aside>
 
-        {error && (
-          <div className="alert alert-error" role="alert">
-            {error}
+      {/* Main full-width spectrum canvas + collapsible draft manifest underneath */}
+      <div className="workspace-main">
+        <section className="card">
+          <div className="plot-header-bar">
+            <div className="plot-header-title">
+              <h2 title={summary?.path ?? selectedFile}>{selectedFile}</h2>
+              <p className="muted">{summary ? summary.summary : 'Loading file metadata...'}</p>
+            </div>
+
+            <div className="plot-header-actions">
+              <label className="checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={logScale}
+                  onChange={(e) => setLogScale(e.target.checked)}
+                />
+                Log intensity
+              </label>
+
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => setShowDetails((v) => !v)}
+                disabled={!summary}
+              >
+                {showDetails ? 'Hide parameters' : 'File parameters'}
+              </button>
+            </div>
           </div>
-        )}
 
-        <SpectrumPlot
-          spectrumFrame={spectrumFrame}
-          baselineFrame={baselineFrame}
-          showBaseline={showBaseline}
-          logScale={logScale}
-          wlBounds={wlBounds}
-          markedLines={displayLines}
-          uirevision={uirevision}
-        />
-      </section>
+          {showDetails && summary && (
+            <div className="details-grid">
+              <div>
+                <strong>Storage:</strong> {summary.storage} ({summary.n_locations} locations,{' '}
+                {summary.n_spectra} spectra, {summary.n_pixels} px)
+              </div>
+              <div>
+                <strong>Saturation:</strong> {summary.n_saturated_spectra} saturated spectrum(a),{' '}
+                {summary.saturated_ranges_nm.length} range(s)
+              </div>
+              {summary.varying_params.length > 0 && (
+                <div className="alert alert-warn">
+                  Varying settings across spectra: {summary.varying_params.join(', ')}
+                </div>
+              )}
+              <div className="param-chips">
+                {Object.entries(summary.params).map(([k, v]) => (
+                  <span key={k} className="param-chip">
+                    <span className="muted">{k}:</span> {v ?? '—'}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {error && (
+            <div className="alert alert-error" role="alert">
+              {error}
+            </div>
+          )}
+
+          <SpectrumPlot
+            spectrumFrame={spectrumFrame}
+            baselineFrame={baselineFrame}
+            showBaseline={showBaseline}
+            baselineMode={baselineMode}
+            logScale={logScale}
+            wlBounds={wlBounds}
+            markedLines={displayLines}
+            uirevision={uirevision}
+          />
+        </section>
+
+        {/* Draft manifest editor sits below the live plot so it never pushes the spectrum down */}
+        {!dataset.has_manifest && (
+          <DraftManifestEditor
+            datasetId={dataset.dataset_id}
+            rows={draftRows}
+            onChange={onDraftRowsChange}
+          />
+        )}
+      </div>
     </div>
   );
 }

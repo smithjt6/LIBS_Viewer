@@ -146,8 +146,9 @@ mapped to the 5 overarching phases.
 - [ ] **Launch maximized by default + 1440p / HiDPI scaling polish** (`webview.create_window(..., maximized=True)` in `launcher.py`, plus responsive typography/spacing & overall visual elevation so the app feels crisp and spacious on 1440p/4K monitors).
 - [ ] **Plotly double-click does not reset/autoscale the graph** (`SpectrumPlot.tsx` / `RatioPlot.tsx` — check explicit `xaxis.range` + `uirevision` interaction so double-clicking cleanly resets to full range / autoscale).
 - [ ] **Full-width / responsive plots & layout** (remove narrow max-width cap on plot pages so spectra & study figures expand smoothly across widescreen / fullscreen monitors).
-- [ ] **Inspect & Study UI/UX clarity pass** (reorganize controls, sidebar/panel density, baseline & NIST overlay workflow so the spectrum stays front-and-center and the Inspect -> Study flow is intuitive).
+- [ ] **Inspect & Study UI/UX clarity pass** (reorganize controls into a desktop sidebar + full-width canvas so the spectrum stays front-and-center with zero scrolling, add **Split (Raw + Corrected)** vs **Corrected only** view with NIST markers on the corrected spectrum too, and make the Inspect -> Study flow intuitive).
 - [ ] **Transparent line detection & selection explanations** (clearly show *which* emission lines were chosen, *which* were rejected/skipped, and *why* — interferents, saturation, low SNR, or out-of-range — and support weighting/ranking by NIST transition probabilities $A_{ki}$ / Boltzmann expected strength once ASD lands).
+- [ ] **Future high-priority spectroscopy feature — Blank matrix background & multi-file corrected comparison** (designate a blank matrix `.tdms` file/shot as a physical background spectrum to subtract from or overlay against sample shots, and compare baseline-corrected spectra across multiple files side-by-side in Inspect).
 
 ---
 
